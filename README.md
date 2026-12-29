@@ -4,7 +4,7 @@ A flashcard app for the 3DS that opens **Anki decks** (`.apkg`) directly on the 
 
 ![The deck list and two cards](docs/screens.png)
 
-> Works in the Azahar emulator. Not yet confirmed on a real console.
+> Runs on a real Old 3DS: Arabic text, importing, studying and the keyboard are confirmed there. Sounds, pictures and very large decks have only been tried in the Azahar emulator.
 
 ## What it does
 
