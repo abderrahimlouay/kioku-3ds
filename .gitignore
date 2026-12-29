@@ -1,0 +1,5 @@
+build-pc/
+build-3ds/
+*.cia
+*.3dsx
+__pycache__/
