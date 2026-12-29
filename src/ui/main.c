@@ -5,90 +5,12 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
-#include "ui.h"
+#include "screen.h"
 
 u32 __stacksize__ = 256 * 1024;
 u32 __ctru_linear_heap_size = 14 * 1024 * 1024; // the rest is ordinary memory, for SQLite and pictures
 
 #define FOLDER "sdmc:/3ds/kioku"
-#define TOP_W 400
-#define LOW_W 320
-#define SCREEN_H 240
-
-typedef struct { uint32_t paper, panel, line, ink, faint, accent, again, hard, good, easy; } Theme;
-static const Theme LIGHT = {0xF4F6F9, 0xFFFFFF, 0xDCE1E8, 0x1A212C, 0x667180, 0x2866D2, 0xCF4640, 0xB8741A, 0x2E8B51, 0x2F78BF};
-static const Theme NIGHT = {0x14181F, 0x1F252F, 0x333B48, 0xE8ECF2, 0x98A3B3, 0x5B93F0, 0xD6544E, 0xBD7D27, 0x38995C, 0x3D87CF};
-static Theme t;
-static C3D_RenderTarget *top_target, *low_target;
-static u32 down, held;
-static bool touching, tapped, dragged;
-static int tx, ty, start_x, start_y, last_y;
-static int awake = 3;
-static bool leaving; // the HOME menu or the power button asked us to stop
-
-static int64_t now(void) { return time(NULL); } // the console's clock is local time already
-static u32 rgba(uint32_t c, int alpha) { return C2D_Color32(c >> 16, c >> 8 & 255, c & 255, alpha); }
-static void box(int x, int y, int w, int h, uint32_t c) { C2D_DrawRectSolid(x, y, 0, w, h, rgba(c, 255)); }
-static void panel(int x, int y, int w, int h, uint32_t c) // with cut corners
-{
-    box(x + 2, y, w - 4, h, c);
-    box(x + 1, y + 1, w - 2, h - 2, c);
-    box(x, y + 2, w, h - 4, c);
-}
-
-// ---- one turn of a screen's loop ----
-static bool tick(void)
-{
-    if (leaving || !aptMainLoop()) { leaving = true; return false; }
-    hidScanInput();
-    down = hidKeysDown(); held = hidKeysHeld();
-    u32 up = hidKeysUp();
-    tapped = false;
-    if (down & KEY_TOUCH) {
-        touchPosition p; hidTouchRead(&p);
-        tx = start_x = p.px; ty = start_y = last_y = p.py; dragged = false; touching = true;
-    } else if (held & KEY_TOUCH) {
-        touchPosition p; hidTouchRead(&p);
-        last_y = ty; tx = p.px; ty = p.py;
-        if (abs(tx - start_x) > 8 || abs(ty - start_y) > 8) dragged = true;
-    } else {
-        last_y = ty;
-        if (up & KEY_TOUCH) tapped = !dragged;
-        touching = false;
-    }
-    if (down || held || up) awake = 3;
-    static int64_t minute;
-    if (now() / 20 != minute) { minute = now() / 20; awake = awake ? awake : 1; }
-    return true;
-}
-static bool begin(void) // false when nothing changed: the last picture stays and the battery rests
-{
-    if (!awake) { gspWaitForVBlank(); return false; }
-    awake--;
-    C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
-    text_frame();
-    C2D_TargetClear(top_target, rgba(t.paper, 255));
-    C2D_TargetClear(low_target, rgba(t.paper, 255));
-    C2D_SceneBegin(top_target);
-    return true;
-}
-static void lower(void) { C2D_SceneBegin(low_target); }
-static void end(void) { if (text_crowded()) awake = 2; C3D_FrameEnd(0); }
-static void settle(void) { gspWaitForVBlank(); gspWaitForVBlank(); } // the GPU has finished with our pictures
-
-static bool inside(int x, int y, int w, int h, int px, int py) { return px >= x && px < x + w && py >= y && py < y + h; }
-static bool pressed(int x, int y, int w, int h) { return touching && !dragged && inside(x, y, w, h, start_x, start_y); }
-static bool hit(int x, int y, int w, int h) { return tapped && inside(x, y, w, h, start_x, start_y); }
-static uint32_t shade(uint32_t c) { return (c >> 1 & 0x7F7F7F) + (c >> 2 & 0x3F3F3F); }
-static bool button(int x, int y, int w, int h, const char *text, const char *under, uint32_t color, uint32_t ink)
-{
-    panel(x, y, w, h, pressed(x, y, w, h) ? shade(color) : color);
-    if (under) { label(text, x + w / 2, y + h / 2 - 20, 15, ink, true, TEXT_CENTER, w - 6); label(under, x + w / 2, y + h / 2 + 2, 12, ink, false, TEXT_CENTER, w - 4); }
-    else label(text, x + w / 2, y + h / 2 - 10, 14, ink, true, TEXT_CENTER, w - 6);
-    return hit(x, y, w, h);
-}
-static bool quiet_button(int x, int y, int w, int h, const char *text) { return button(x, y, w, h, text, NULL, t.line, t.ink); }
-static void set_theme(void) { t = settings.dark ? NIGHT : LIGHT; awake = 3; }
 
 // ---- questions to the user ----
 static void message(const char *title, const char *text)
@@ -148,21 +70,6 @@ static bool sure(const char *title, const char *yes)
     return choose(title, options, 2, 0) == 1;
 }
 
-static bool type_text(const char *hint, char *text, size_t size)
-{
-    static SwkbdState k;
-    swkbdInit(&k, SWKBD_TYPE_NORMAL, 2, size / 3 - 1);
-    swkbdSetHintText(&k, hint);
-    swkbdSetInitialText(&k, text);
-    swkbdSetFeatures(&k, SWKBD_DARKEN_TOP_SCREEN | SWKBD_ALLOW_HOME | SWKBD_ALLOW_RESET | SWKBD_ALLOW_POWER | SWKBD_MULTILINE | SWKBD_DEFAULT_QWERTY);
-    char *typed = calloc(1, size);
-    if (!typed) return false;
-    bool ok = swkbdInputText(&k, typed, size) == SWKBD_BUTTON_RIGHT;
-    if (ok) snprintf(text, size, "%s", typed);
-    free(typed);
-    awake = 3;
-    return ok;
-}
 static void to_html(const char *text, Str *out)
 {
     out->n = 0;
@@ -216,16 +123,26 @@ static bool face_open(Face *f, const Card *card)
     return true;
 }
 
+static void from_html(char *text) // line breaks only: the rest of the HTML is shown as it is
+{
+    char *out = text;
+    for (const char *p = text; *p; ) {
+        int n = !strncmp(p, "<br>", 4) ? 4 : !strncmp(p, "<br/>", 5) ? 5 : !strncmp(p, "<br />", 6) ? 6 : 0;
+        if (n) { *out++ = '\n'; p += n; } else *out++ = *p++;
+    }
+    *out = 0;
+}
 static void edit_note(int64_t note)
 {
     char **names, **values;
     int count = note_fields(note, &names, &values), at = count ? choose("Edit which field?", (const char *const *)names, count, 0) : -1;
     if (at >= 0) {
-        if (strlen(values[at]) > 990) message("Too long", "This field is too long for the console's keyboard. Edit it in Anki and import the deck again.");
+        if (strlen(values[at]) > 2900) message("Too long", "This field is too long to edit here. Edit it in Anki and import the deck again.");
         else {
             char *text = malloc(3000);
             if (text) {
                 snprintf(text, 3000, "%s", values[at]);
+                from_html(text);
                 Str html = {0};
                 if (type_text(names[at], text, 3000)) { to_html(text, &html); note_set_field(note, at, html.p); }
                 str_free(&html);

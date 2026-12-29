@@ -15,6 +15,7 @@ A flashcard app for the 3DS that opens **Anki decks** (`.apkg`) directly on the 
 - JPEG, PNG, GIF and BMP pictures; MP3, Ogg Vorbis, Opus and WAV sounds
 - Again / Hard / Good / Easy by touch or buttons, undo, daily limits, sub-decks
 - Add and edit cards on the console, skip, hide or delete them
+- Its own touch keyboard: Arabic with vowel marks, Latin with French accents, numbers and symbols
 - Statistics, dark theme, four text sizes
 
 Not there yet: AnkiWeb sync, exporting back to Anki, WebP and SVG pictures, AAC sounds, rendered formulas.
@@ -36,6 +37,10 @@ Not there yet: AnkiWeb sync, exporting back to Anki, WebP and SVG pictures, AAC 
 | SELECT | Settings | Card menu |
 | START | Quit | Back to the decks |
 | Circle Pad | | Scroll |
+
+On the keyboard: START is OK, SELECT cancels, B deletes, Y is a space, X changes between Arabic and Latin, L is shift, left and right move the cursor. The `3DS` key among the symbols opens the console's own keyboard for other languages.
+
+<img src="docs/keyboard.png" width="300" alt="The Arabic keyboard">
 
 Sound needs the console's DSP firmware (`3ds/dspfirm.cdc`), which Luma3DS or DSP1 can dump.
 

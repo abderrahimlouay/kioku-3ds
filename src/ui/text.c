@@ -168,8 +168,8 @@ static int shape(Glyphs *out, const uint32_t *text, int count, int face, int px,
             uint32_t g = FT_Get_Char_Index(f, text[i]);
             FT_Fixed wide = 0;
             FT_Get_Advance(f, g, FT_LOAD_NO_SCALE, &wide);
-            out->p[out->n++] = (Glyph){.glyph = g, .face = face, .look = look, .px = px, .x = x};
-            x += (int)((wide * px + f->units_per_EM / 2) / f->units_per_EM);
+            out->p[out->n++] = (Glyph){.glyph = g, .face = face, .look = look, .px = px, .x = x, .advance = (wide * px + f->units_per_EM / 2) / f->units_per_EM, .at = i};
+            x += out->p[out->n - 1].advance;
         }
         return x;
     }
@@ -185,7 +185,8 @@ static int shape(Glyphs *out, const uint32_t *text, int count, int face, int px,
     if (!GROW(out, (int)n)) return 0;
     int x = 0;
     for (unsigned i = 0; i < n; i++) {
-        out->p[out->n++] = (Glyph){.glyph = info[i].codepoint, .face = face, .look = look, .px = px, .x = (x + at[i].x_offset + 32) >> 6, .y = -((at[i].y_offset + 32) >> 6)};
+        out->p[out->n++] = (Glyph){.glyph = info[i].codepoint, .face = face, .look = look, .px = px, .x = (x + at[i].x_offset + 32) >> 6, .y = -((at[i].y_offset + 32) >> 6),
+            .advance = (at[i].x_advance + 32) >> 6, .rtl = rtl, .at = info[i].cluster};
         x += at[i].x_advance;
     }
     return (x + 32) >> 6;
@@ -200,7 +201,7 @@ static void metrics(int face, int px, int *up, int *down)
 }
 
 // ---- layout ----
-typedef struct { uint32_t c; int16_t run; Picture *picture; } Char;
+typedef struct { uint32_t c; int16_t run; Picture *picture; int at; } Char;
 typedef struct { Char *p; int n, cap; } Chars;
 
 static bool wide(uint32_t c) { return (c >= 0x2E80 && c < 0xAC00) || (c >= 0xF900 && c < 0xFB00) || (c >= 0xFE30 && c < 0xFE50) || (c >= 0xFF00 && c < 0xFF61) || c >= 0x20000; }
@@ -296,6 +297,7 @@ static void add_items(Items *items, Glyphs *glyphs, const Page *page, const Char
             while (j < to && t->p[j].run == it->run && levels[j] == it->level && !t->p[j].picture && face_for(codes[j], it->face, r->bold) == it->face) j++;
             it->width = shape(glyphs, codes + i, j - i, it->face, it->px, (r->bold ? LOOK_BOLD : 0) | (r->italic ? LOOK_ITALIC : 0), it->level & 1);
             it->count = glyphs->n - it->first;
+            for (int k = it->first; k < glyphs->n; k++) glyphs->p[k].at = t->p[i + glyphs->p[k].at].at;
         }
         items->n++;
         i = j;
@@ -365,7 +367,7 @@ Layout layout_make(const Page *page, int width, int px, int max_height)
         char missing[96];
         if (r->kind == RUN_IMAGE) {
             Picture *p = picture_load(r->text, width - 4, max_height);
-            if (p) { if (GROW(&t, 1)) t.p[t.n++] = (Char){0xFFFC, i, p}; continue; }
+            if (p) { if (GROW(&t, 1)) t.p[t.n++] = (Char){0xFFFC, i, p, 0}; continue; }
             snprintf(missing, sizeof missing, "[picture: %.60s]", r->text);
             text = missing;
         }
@@ -384,9 +386,10 @@ Layout layout_make(const Page *page, int width, int px, int max_height)
         for (const char *p = text; left; ) {
             uint32_t c;
             int used = utf8_get(p, left, &c);
+            int at = p - text;
             p += used; left -= used;
             if (c == 0xAD || c == 0xFEFF || (c >= 0xFE00 && c <= 0xFE0F) || (c >= 0x202A && c <= 0x202E)) continue;
-            if (GROW(&t, 1)) t.p[t.n++] = (Char){c, i, NULL};
+            if (GROW(&t, 1)) t.p[t.n++] = (Char){c, i, NULL, at};
         }
     }
     if (t.n) paragraph(&l, page, &t, width, px);
@@ -430,10 +433,11 @@ void layout_draw(const Layout *l, int x, int y, int top, int bottom, uint32_t in
 // ---- interface text ----
 // The same labels are drawn frame after frame, so the last ones are kept ready.
 typedef struct { char text[96]; int px, bold, max; Layout layout; uint32_t used; } Kept;
-static Kept kept[64];
+#define KEEP 160
+static Kept kept[KEEP];
 static uint32_t clock_now;
 
-int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int align, int max)
+static Kept *keep(const char *text, int px, bool bold, int max)
 {
     char cut[100];
     size_t n = strlen(text);
@@ -441,7 +445,7 @@ int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int
     memcpy(cut, text, n);
     cut[n] = 0;
     Kept *k = NULL, *oldest = kept;
-    for (int i = 0; i < 64 && !k; i++) {
+    for (int i = 0; i < KEEP && !k; i++) {
         if (kept[i].px == px && kept[i].bold == bold && kept[i].max == max && !strcmp(kept[i].text, cut)) k = &kept[i];
         if (kept[i].used < oldest->used) oldest = &kept[i];
     }
@@ -464,7 +468,17 @@ int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int
         }
     }
     k->used = ++clock_now;
+    return k;
+}
+int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int align, int max)
+{
+    Kept *k = keep(text, px, bold, max);
     int w = k->layout.width, left = align == TEXT_CENTER ? x - w / 2 : align == TEXT_RIGHT ? x - w : x;
     layout_draw(&k->layout, left - (4000 - w) / 2, y, -100, 1000, color, false);
     return w;
+}
+void label_middle(const char *text, int x, int y, int px, uint32_t color, bool bold)
+{
+    Kept *k = keep(text, px, bold, 0);
+    layout_draw(&k->layout, x - 2000, y - k->layout.height / 2, -100, 1000, color, false);
 }
