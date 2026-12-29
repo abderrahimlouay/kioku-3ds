@@ -1,48 +1,66 @@
-# Kioku: flashcards for the Nintendo 3DS
+<img src="docs/img/icon.png" width="72" alt="">
 
-A flashcard app for the 3DS that opens **Anki decks** (`.apkg`) directly on the console and schedules reviews with **FSRS-6**, the algorithm of current Anki versions.
+# Kioku: Anki flashcards on the Nintendo 3DS
 
-![The deck list and two cards](docs/screens.png)
+[![Latest release](https://img.shields.io/github/v/release/abderrahimlouay/kioku-3ds)](https://github.com/abderrahimlouay/kioku-3ds/releases/latest)
 
-> Runs on a real Old 3DS: Arabic text, importing, studying and the keyboard are confirmed there. Sounds, pictures and very large decks have only been tried in the Azahar emulator.
+A flashcard app that opens **Anki decks** (`.apkg`) directly on the console and schedules reviews with **FSRS**, as current versions of Anki do. Full Arabic support, with its own touch keyboard.
+
+**[Website and install guide](https://abderrahimlouay.github.io/kioku-3ds/)** · **[Download](https://github.com/abderrahimlouay/kioku-3ds/releases/latest)**
+
+![The deck list, an Arabic card and the Arabic keyboard](docs/img/readme.png)
+
+## Install
+
+You need a 3DS, 2DS or New 3DS that can run homebrew ([guide](https://3ds.hacks.guide)).
+
+**With the camera:** open **FBI → Remote Install → Scan QR Code** and scan this:
+
+<img src="docs/img/install-qr.png" width="200" alt="QR code for kioku.cia">
+
+**By hand:** download [`kioku.cia`](https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.cia), copy it to the SD card and install it with FBI. For the Homebrew Launcher, copy [`kioku.3dsx`](https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.3dsx) to the `3ds` folder instead.
+
+## Add your decks
+
+1. In Anki: **File → Export → Anki Deck Package (.apkg)**, with media.
+2. Copy the file to `3ds/kioku/decks` on the SD card.
+3. In Kioku choose **Import**. Keep the file there: pictures and sounds are read from it.
+
+Text files work too (`.txt`, `.csv`): question, tab, answer, one card on each line.
 
 ## What it does
 
-- Imports `.apkg` and `.colpkg` files, old and new format, with their pictures, sounds and progress. No PC converter
-- Imports `.txt` and `.csv` files: question, tab, answer
+- Imports `.apkg` and `.colpkg`, old and new format, with pictures, sounds and progress. No PC converter
 - Card templates: conditions, cloze deletions, furigana, colours, sizes, lists
 - French, Arabic (with vowel marks), Hebrew, Russian, Greek, Japanese, Chinese, Korean, Thai, Hindi
 - JPEG, PNG, GIF and BMP pictures; MP3, Ogg Vorbis, Opus and WAV sounds
 - Again / Hard / Good / Easy by touch or buttons, undo, daily limits, sub-decks
-- Add and edit cards on the console, skip, hide or delete them
-- Its own touch keyboard: Arabic with vowel marks, Latin with French accents, numbers and symbols
+- Add and edit cards on the console with a touch keyboard: Arabic, Latin with accents, symbols
 - Statistics, dark theme, four text sizes
 
-Not there yet: AnkiWeb sync, exporting back to Anki, WebP and SVG pictures, AAC sounds, rendered formulas.
+Not there yet: AnkiWeb sync, exporting back to Anki, WebP and SVG pictures, AAC sounds, typeset formulas.
 
-## Using it
+Tested on a real Old 3DS: Arabic text, importing, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
 
-1. Copy `kioku.3dsx` to `3ds/kioku/` on the SD card (Homebrew Launcher), or install `kioku.cia` with FBI.
-2. In Anki, export a deck as `.apkg` and copy it to `3ds/kioku/decks/`.
-3. Choose **Import**. Keep the file there afterwards: pictures and sounds are read from it.
+## Buttons
 
-| Button | Deck list | Studying |
-| --- | --- | --- |
-| A | Study | Show answer / Good |
-| B | | Again |
-| X | Deck menu | Easy |
-| Y | Add a card | Hard |
-| L | Statistics | Undo |
-| R | Import | Play the sound again |
-| SELECT | Settings | Card menu |
-| START | Quit | Back to the decks |
-| Circle Pad | | Scroll |
+| Button | Deck list | Studying | Keyboard |
+| --- | --- | --- | --- |
+| A | Study | Show answer / Good | |
+| B | | Again | Delete |
+| X | Deck menu | Easy | Arabic / Latin |
+| Y | Add a card | Hard | Space |
+| L | Statistics | Undo | Shift |
+| R | Import | Play the sound again | |
+| SELECT | Settings | Card menu | Cancel |
+| START | Quit | Back to the decks | OK |
+| Circle Pad | | Scroll | |
 
-On the keyboard: START is OK, SELECT cancels, B deletes, Y is a space, X changes between Arabic and Latin, L is shift, left and right move the cursor. The `3DS` key among the symbols opens the console's own keyboard for other languages.
+The `3DS` key among the symbols opens the console's own keyboard, for other languages.
 
-<img src="docs/keyboard.png" width="300" alt="The Arabic keyboard">
+**No sound?** Homebrew needs the console's DSP firmware (`3ds/dspfirm.cdc`). Run DSP1 once or dump it from the Luma3DS menu.
 
-Sound needs the console's DSP firmware (`3ds/dspfirm.cdc`), which Luma3DS or DSP1 can dump.
+**Backup:** cards and progress are in `3ds/kioku/collection.db`.
 
 ## Building
 
@@ -57,9 +75,13 @@ tests/run.sh    # tests on the PC: pip install anki fsrs pillow
 | Folder | What it holds |
 | --- | --- |
 | `src/core` | Collection, scheduling, import, card templates and HTML. No 3DS code |
-| `src/ui` | Screens, text layout, pictures, sound, SD card storage |
+| `src/ui` | Screens, keyboard, text layout, pictures, sound, SD card storage |
 | `tests` | Real packages made by Anki's own library, scheduling compared with the reference FSRS library, damaged files |
 | `tools` | Makes the fonts and the icon |
-| `third_party` | SQLite, HarfBuzz, stb, dr_libs |
+| `docs` | The website |
 
-Also uses FreeType, FriBidi, libjpeg-turbo, opusfile, zlib and zstd from devkitPro. Fonts: Noto (SIL Open Font License 1.1) and DejaVu Sans. Not affiliated with Anki.
+## Credits
+
+SQLite, HarfBuzz, FreeType, FriBidi, stb, dr_libs, libjpeg-turbo, Opus, zlib, zstd, libctru and citro2d. Fonts: Noto and DejaVu Sans. Their licences are in [`licenses`](licenses).
+
+A fan project, not affiliated with Anki or Nintendo.

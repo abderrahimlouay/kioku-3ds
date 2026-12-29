@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kioku: Anki flashcards on your Nintendo 3DS</title>
+<meta name="description" content="A free flashcard app for the Nintendo 3DS. It opens Anki decks directly on the console, in many languages, with full Arabic support.">
+<meta property="og:title" content="Kioku: Anki flashcards on your Nintendo 3DS">
+<meta property="og:description" content="Opens Anki decks directly on the console. Free and open source.">
+<meta property="og:image" content="https://abderrahimlouay.github.io/kioku-3ds/img/readme.png">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{color-scheme:light dark;--paper:#f4f6f9;--panel:#fff;--line:#d5dbe4;--ink:#1a212c;--soft:#56616f;--blue:#2866d2;--shell:#232a35;--again:#cf4640;--hard:#a8690f;--good:#2e8b51;--easy:#2f78bf}
+@media (prefers-color-scheme:dark){:root{--paper:#14181f;--panel:#1f252f;--line:#333b48;--ink:#e8ecf2;--soft:#a3adbb;--blue:#7aa8f5;--shell:#05070a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 "Noto Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+a{color:var(--blue)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+h1{font-size:clamp(2.1rem,5.4vw,3.4rem);line-height:1.1;letter-spacing:-.02em;margin:0 0 18px;text-wrap:balance}
+h2{font-size:1.7rem;line-height:1.25;letter-spacing:-.01em;margin:0 0 20px}
+h3{font-size:1.08rem;margin:0 0 4px}
+p{margin:0 0 14px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:18px 0}
+header b{display:flex;align-items:center;gap:10px;font-size:1.15rem}
+header img{width:32px;height:32px;border-radius:7px;image-rendering:auto}
+nav{display:flex;gap:18px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:center;padding:36px 0 72px}
+.hero p{font-size:1.15rem;color:var(--soft);max-width:34em}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:26px 0 12px}
+.button{display:inline-block;padding:13px 22px;border-radius:8px;background:#2866d2;color:#fff;font-weight:700;text-decoration:none}
+.button.plain{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}
+.button:hover{filter:brightness(1.1)}
+.small,.hero .small{font-size:.92rem;color:var(--soft)}
+.console{background:var(--shell);border-radius:20px;padding:14px;width:100%;max-width:400px;margin:0 auto;display:grid;gap:12px;justify-items:center}
+.console img{display:block;height:auto;border-radius:3px}
+.console img:first-child{width:100%}
+.console img:last-child{width:80%}
+section{padding:56px 0;border-top:1px solid var(--line)}
+.install{display:grid;grid-template-columns:1fr 250px;gap:48px;align-items:start}
+ol{margin:0;padding:0;list-style:none;counter-reset:n}
+ol li{counter-increment:n;position:relative;padding:0 0 20px 48px}
+ol li:before{content:counter(n);position:absolute;left:0;top:0;width:32px;height:32px;border-radius:8px;background:#2866d2;color:#fff;font-weight:700;display:grid;place-items:center}
+.qr{background:#fff;border-radius:12px;padding:10px;text-align:center;color:#1a212c;box-shadow:0 0 0 1px var(--line)}
+.qr img{width:100%;height:auto;display:block;image-rendering:pixelated}
+.qr p{margin:4px 6px 8px;font-size:.92rem;line-height:1.4}
+details{margin-top:6px;border-top:1px solid var(--line);padding:14px 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700}
+details p,details ul{margin:10px 0 0}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.shots figure{margin:0}
+.shots figcaption{margin-top:14px;color:var(--soft)}
+.shots figcaption b{color:var(--ink);display:block}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:26px 48px;margin-top:44px}
+.facts p{margin:0;color:var(--soft)}
+.arabic{font-family:"Noto Naskh Arabic","Geeza Pro","Segoe UI",serif;font-size:1.3rem;line-height:1.9;margin:44px 0 0;padding:22px 26px;background:var(--panel);border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px 9px 0;border-bottom:1px solid var(--line)}
+th{font-size:.92rem;color:var(--soft)}
+footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--soft);font-size:.92rem}
+@media (max-width:820px){.hero,.install{grid-template-columns:1fr;gap:36px}.hero{padding-top:16px}.shots{grid-template-columns:1fr;gap:40px}.facts{grid-template-columns:1fr}.qr{max-width:250px}nav a:nth-child(2){display:none}th,td{padding-right:10px}table{font-size:.95rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <b><img src="img/icon.png" alt="" width="32" height="32">Kioku</b>
+  <nav><a href="#install">Install</a><a href="#buttons">Buttons</a><a href="https://github.com/abderrahimlouay/kioku-3ds">GitHub</a></nav>
+</header>
+<main>
+<div class="hero">
+  <div>
+    <h1>Your Anki decks, on your Nintendo 3DS</h1>
+    <p>Kioku is a free flashcard app. Copy a deck to the SD card and study: it opens Anki files directly on the console, with their pictures and sounds.</p>
+    <div class="actions">
+      <a class="button" href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.cia">Download for the HOME menu</a>
+      <a class="button plain" href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.3dsx">Homebrew Launcher version</a>
+    </div>
+    <p class="small">For a 3DS, 2DS or New 3DS that can run homebrew. Tested on an Old 3DS.</p>
+  </div>
+  <div class="console"><img src="img/arabic-top.png" width="400" height="240" alt="Upper screen: the Arabic word for school above its French translation"><img src="img/arabic-low.png" width="320" height="240" alt="Lower screen: the buttons Again, Hard, Good and Easy, each with the time until the card returns"></div>
+</div>
+
+<section id="install">
+  <h2>Install it in two minutes</h2>
+  <div class="install">
+    <div>
+      <ol>
+        <li><h3>Install Kioku</h3><p>On the console open <b>FBI</b>, choose <b>Remote Install</b>, then <b>Scan QR Code</b>, and point the camera at the code on this page. Kioku appears in the HOME menu.</p></li>
+        <li><h3>Get a deck</h3><p>In Anki on your computer: <b>File → Export</b>, as an <b>Anki Deck Package (.apkg)</b>, with media included. Ready-made decks are on <a href="https://ankiweb.net/shared/decks">AnkiWeb</a>.</p></li>
+        <li><h3>Copy it to the SD card</h3><p>Put the file in the folder <code>3ds/kioku/decks</code>. Kioku makes this folder the first time it starts.</p></li>
+        <li><h3>Import and study</h3><p>In Kioku press <b>Import</b> and choose the deck. Leave the file on the card, as pictures and sounds are read from it.</p></li>
+      </ol>
+      <details><summary>Without the QR code</summary><p>Copy <a href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.cia">kioku.cia</a> to the SD card and install it with FBI. Or copy <a href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.3dsx">kioku.3dsx</a> to the <code>3ds</code> folder and start it from the Homebrew Launcher.</p></details>
+      <details><summary>My console cannot run homebrew yet</summary><p>Follow the free guide at <a href="https://3ds.hacks.guide">3ds.hacks.guide</a> first. It also installs FBI.</p></details>
+      <details><summary>There is no sound</summary><p>Homebrew needs a copy of the console's own sound firmware. Run <b>DSP1</b> once, or dump it from the Luma3DS menu (Rosalina, Miscellaneous options), then start Kioku again.</p></details>
+      <details><summary>Updating</summary><p>Install the new version over the old one. Your cards and progress stay on the SD card in <code>3ds/kioku/collection.db</code>; copy that file somewhere safe if you want a backup.</p></details>
+    </div>
+    <div class="qr"><img src="img/install-qr.png" width="246" height="246" alt="QR code with the address of kioku.cia"><p>Scan with FBI on the 3DS</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>What studying looks like</h2>
+  <div class="shots">
+    <figure><div class="console"><img src="img/decks-top.png" width="400" height="240" alt="A deck with three new cards"><img src="img/decks-low.png" width="320" height="240" alt="The list of decks"></div><figcaption><b>Every deck at a glance</b>New cards, cards you are learning and reviews, for each deck and sub-deck.</figcaption></figure>
+    <figure><div class="console"><img src="img/picture-top.png" width="400" height="240" alt="A card with a picture of the sun"><img src="img/picture-low.png" width="320" height="240" alt="Answer buttons and a Play button"></div><figcaption><b>Pictures and sounds</b>JPEG, PNG and GIF pictures; MP3, Ogg, Opus and WAV sounds.</figcaption></figure>
+    <figure><div class="console"><img src="img/keyboard-top.png" width="400" height="240" alt="An Arabic sentence being typed"><img src="img/keyboard-low.png" width="320" height="240" alt="The Arabic touch keyboard"></div><figcaption><b>An Arabic keyboard</b>Write cards on the console, in Arabic with vowel marks or in Latin letters with accents.</figcaption></figure>
+  </div>
+  <div class="facts">
+    <div><h3>Cards return at the right time</h3><p>Kioku uses FSRS, the scheduling method of current Anki versions. You choose how much you want to remember.</p></div>
+    <div><h3>Many languages</h3><p>French, Arabic, Hebrew, Russian, Greek, Japanese, Chinese, Korean, Thai, Hindi and more, whatever your console's region.</p></div>
+    <div><h3>Your progress comes along</h3><p>If you export a deck with its scheduling information, Kioku goes on where Anki stopped.</p></div>
+    <div><h3>No computer? Fine</h3><p>Make decks, add and edit cards on the console. Text files work too: question, tab, answer.</p></div>
+  </div>
+  <p class="arabic" lang="ar" dir="rtl">يدعم كيوكو اللغة العربية كاملة: الحروف متصلة، والكتابة من اليمين إلى اليسار، مع التشكيل ولوحة مفاتيح عربية على شاشة اللمس.</p>
+</section>
+
+<section id="buttons">
+  <h2>Buttons</h2>
+  <p>Everything also works by touch.</p>
+  <div class="scroll"><table>
+    <tr><th>Button</th><th>In the list of decks</th><th>While studying</th></tr>
+    <tr><td><b>A</b></td><td>Study</td><td>Show answer, then Good</td></tr>
+    <tr><td><b>B</b></td><td></td><td>Again</td></tr>
+    <tr><td><b>X</b></td><td>Deck menu</td><td>Easy</td></tr>
+    <tr><td><b>Y</b></td><td>Add a card</td><td>Hard</td></tr>
+    <tr><td><b>L</b></td><td>Statistics</td><td>Undo</td></tr>
+    <tr><td><b>R</b></td><td>Import</td><td>Play the sound again</td></tr>
+    <tr><td><b>SELECT</b></td><td>Settings</td><td>Card menu</td></tr>
+    <tr><td><b>START</b></td><td>Quit</td><td>Back to the decks</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>What it cannot do yet</h2>
+  <p>Kioku does not sync with AnkiWeb and cannot send progress back to Anki. WebP and SVG pictures, AAC sounds and typeset formulas are not shown. If a deck looks wrong, <a href="https://github.com/abderrahimlouay/kioku-3ds/issues">open an issue</a> and say which one.</p>
+</section>
+</main>
+<footer>Source code on <a href="https://github.com/abderrahimlouay/kioku-3ds">GitHub</a>. Kioku is a fan project, not affiliated with Anki or Nintendo.</footer>
+</div>
+</body>
+</html>
