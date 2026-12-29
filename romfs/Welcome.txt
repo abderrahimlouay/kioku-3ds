@@ -1,0 +1,8 @@
+#separator:tab
+#html:true
+#deck:Welcome
+Welcome to <b>Kioku</b>!<br><br>Press <b>A</b> or touch the lower screen to see the answer.	Now say how well you knew it. <b>Good</b> (A) is the usual choice.<br><br>Under each button is when the card comes back.
+How do I bring in my Anki decks?	Export them from Anki as <b>.apkg</b>, copy them to <b>3ds/kioku/decks</b> on the SD card, and choose <b>Import</b>.
+I pressed the wrong button!	<b>L</b> takes your last answer back.
+The text does not fit on the screen.	Scroll with the <b>Circle Pad</b>. The text size is in Settings.
+Which languages can the cards use?	<ul><li>Français, español, русский, ελληνικά</li><li>العَرَبِيَّة، עברית</li><li>日本語, 中文, 한국어</li><li>ไทย, हिन्दी</li></ul>

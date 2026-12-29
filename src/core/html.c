@@ -1,5 +1,6 @@
 // Turns a card's HTML into runs of styled text. Knows the tags and the few CSS properties that cards really use.
 #include <ctype.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "core.h"
@@ -287,8 +288,7 @@ static void open_tag(Parser *p, const char *tag, const char *inside, size_t leng
     if (p->depth + 1 >= (int)(sizeof p->stack / sizeof *p->stack)) return;
     Style *s = &p->stack[p->depth + 1];
     *s = p->stack[p->depth];
-    strncpy(s->tag, tag, sizeof s->tag - 1);
-    s->tag[sizeof s->tag - 1] = 0;
+    snprintf(s->tag, sizeof s->tag, "%s", tag);
     int list = s->list;
     if (one_of(tag, "b strong th")) s->bold = 1;
     else if (one_of(tag, "i em cite dfn var")) s->italic = 1;
