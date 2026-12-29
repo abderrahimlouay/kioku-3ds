@@ -292,6 +292,7 @@ static void add_items(Items *items, Glyphs *glyphs, const Page *page, const Char
         else {
             it->rise = r->script > 0 ? px * 35 / 100 : r->script < 0 ? -px * 15 / 100 : 0;
             it->face = face_for(codes[i], -1, r->bold);
+            if (it->face == ARABIC) it->px = it->px * 13 / 10 > 60 ? 60 : it->px * 13 / 10; // its letters are small for their size, and carry marks
             while (j < to && t->p[j].run == it->run && levels[j] == it->level && !t->p[j].picture && face_for(codes[j], it->face, r->bold) == it->face) j++;
             it->width = shape(glyphs, codes + i, j - i, it->face, it->px, (r->bold ? LOOK_BOLD : 0) | (r->italic ? LOOK_ITALIC : 0), it->level & 1);
             it->count = glyphs->n - it->first;

@@ -412,6 +412,7 @@ static void import_run(const char *path)
 }
 
 typedef struct { char *path; const char *name; int size; } Found;
+static int by_file(const void *a, const void *b) { return strcasecmp(((const Found *)a)->name, ((const Found *)b)->name); }
 static int find_files(Found **out)
 {
     static const char *const PLACES[] = {FOLDER, FOLDER "/decks", "sdmc:", "sdmc:/anki", "sdmc:/Download", "sdmc:/downloads"};
@@ -437,6 +438,7 @@ static int find_files(Found **out)
         }
         if (d) closedir(d);
     }
+    if (n) qsort(f, n, sizeof *f, by_file);
     *out = f;
     return n;
 }
