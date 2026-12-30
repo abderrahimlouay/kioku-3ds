@@ -71,7 +71,11 @@ bool button(int x, int y, int w, int h, const char *text, const char *under, uin
 {
     panel(x, y, w, h, pressed(x, y, w, h) ? shade(color) : color);
     if (under) { label(text, x + w / 2, y + h / 2 - 20, 15, ink, true, TEXT_CENTER, w - 6); label(under, x + w / 2, y + h / 2 + 2, 12, ink, false, TEXT_CENTER, w - 4); }
-    else label(text, x + w / 2, y + h / 2 - 10, 14, ink, true, TEXT_CENTER, w - 6);
+    else {
+        int px = 14; // a long word gets smaller letters before it is cut
+        while (px > 11 && label_width(text, px, true) > w - 6) px--;
+        label(text, x + w / 2, y + h / 2 - 10 + (14 - px) / 2, px, ink, true, TEXT_CENTER, w - 4);
+    }
     return hit(x, y, w, h);
 }
 bool quiet_button(int x, int y, int w, int h, const char *text) { return button(x, y, w, h, text, NULL, t.line, t.ink); }

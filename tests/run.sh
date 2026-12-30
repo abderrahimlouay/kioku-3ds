@@ -9,7 +9,7 @@ PYTHON=${PYTHON:-python3}; B=build-pc; mkdir -p $B/include $B/work
 C="gcc -std=gnu11 -g -O1 -Wall -Wextra -fsanitize=address,undefined -I$B/include -Ithird_party/sqlite"; CORE="src/core/*.c src/ui/sd.c $B/sqlite3-own.o -l:libzstd.so.1 -lz -lm"
 $C tests/core_test.c $CORE -o $B/core_test & a=$!
 $C tests/console.c $CORE -o $B/console & b=$!
-$C tests/schedule_dump.c src/core/schedule.c -lm -o $B/schedule_dump & c=$!
+$C tests/schedule_dump.c src/core/schedule.c src/core/words.c -lm -o $B/schedule_dump & c=$!
 wait $a; wait $b; wait $c
 $B/core_test $B/decks $B/work "$(stat -c %Y $B/decks/progress.apkg)" & a=$!
 $B/schedule_dump | $PYTHON tests/check_schedule.py & b=$!
@@ -17,4 +17,5 @@ $B/schedule_dump | $PYTHON tests/check_schedule.py & b=$!
 TZ=Africa/Algiers $PYTHON tests/check_export.py $B/console $B/decks $B/work & c=$!
 TZ=America/Los_Angeles $PYTHON tests/check_export.py $B/console $B/decks $B/work & d=$!
 TZ=Asia/Tokyo $PYTHON tests/check_export.py $B/console $B/decks $B/work & e=$!
+$PYTHON tests/check_words.py
 for p in $a $b $c $d $e; do wait $p; done

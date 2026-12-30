@@ -15,15 +15,24 @@ u32 __ctru_linear_heap_size = 14 * 1024 * 1024; // the rest is ordinary memory, 
 // ---- questions to the user ----
 static void message(const char *title, const char *text)
 {
-    Run r = {.kind = RUN_TEXT, .align = ALIGN_CENTER, .size = 1, .color = NO_COLOR, .text = (char *)text};
-    Page page = {&r, 1, 1};
+    Run runs[9];
+    char lines[700], *line = lines;
+    Page page = {runs, 0, 9};
+    snprintf(lines, sizeof lines, "%s", text);
+    while (line && page.count < 9) { // each line has a direction of its own
+        char *next = strchr(line, '\n');
+        if (next) *next++ = 0;
+        if (page.count) runs[page.count++] = (Run){.kind = RUN_BREAK, .align = ALIGN_CENTER, .size = 1, .color = NO_COLOR, .text = ""};
+        runs[page.count++] = (Run){.kind = RUN_TEXT, .align = ALIGN_CENTER, .size = 1, .color = NO_COLOR, .text = line};
+        line = next;
+    }
     Layout l = layout_make(&page, TOP_W - 40, 16, 10);
     awake = 3;
     while (tick()) {
         bool done = down & (KEY_A | KEY_B | KEY_START);
         if (begin()) {
             label(title, TOP_W / 2, 50, 20, t.ink, true, TEXT_CENTER, TOP_W - 20);
-            layout_draw(&l, 20, 94, 0, SCREEN_H, t.ink, settings.dark);
+            layout_draw(&l, 20, 88, 0, SCREEN_H, t.ink, settings.dark);
             lower();
             done |= button(60, 90, 200, 56, "OK (A)", NULL, t.accent, 0xFFFFFF);
             end();
@@ -49,13 +58,14 @@ static int choose(const char *title, const char *const *options, int count, int 
         if (begin()) {
             label(title, TOP_W / 2, 100, 20, t.ink, true, TEXT_CENTER, TOP_W - 20);
             lower();
-            label(title, 12, 9, 14, t.faint, true, TEXT_LEFT, 200);
-            if (quiet_button(LOW_W - 78, 5, 70, 26, "Back (B)")) picked = -1;
+            bool right = settings.language == IN_ARABIC; // the page is turned around
+            label(title, right ? LOW_W - 12 : 12, 9, 14, t.faint, true, right ? TEXT_RIGHT : TEXT_LEFT, 200);
+            if (quiet_button(right ? 8 : LOW_W - 78, 5, 70, 26, _("Back (B)"))) picked = -1;
             for (int i = scroll; i < count && i < scroll + ROWS; i++) {
                 int y = Y + (i - scroll) * (H + 4);
                 bool on = i == at;
                 panel(8, y, LOW_W - 16, H, on ? t.accent : t.panel);
-                label(options[i], 20, y + 7, 15, on ? 0xFFFFFF : t.ink, false, TEXT_LEFT, LOW_W - 40);
+                label(options[i], right ? LOW_W - 20 : 20, y + 7, 15, on ? 0xFFFFFF : t.ink, false, right ? TEXT_RIGHT : TEXT_LEFT, LOW_W - 40);
                 if (hit(8, y, LOW_W - 16, H)) picked = i;
             }
             end();
@@ -64,10 +74,16 @@ static int choose(const char *title, const char *const *options, int count, int 
     awake = 3;
     return picked < 0 ? -1 : picked;
 }
-static bool sure(const char *title, const char *yes)
+static int pick(const char *title, const char *const *options, int count) // choose among words of ours
 {
-    const char *options[] = {"No, keep it", yes};
-    return choose(title, options, 2, 0) == 1;
+    const char *words[8];
+    for (int i = 0; i < count; i++) words[i] = _(options[i]);
+    return choose(title, words, count, 0);
+}
+static bool sure(const char *title)
+{
+    static const char *const OPTIONS[] = {"No, keep it", "Yes, delete it"};
+    return pick(title, OPTIONS, 2) == 1;
 }
 
 static void to_html(const char *text, Str *out)
@@ -135,9 +151,9 @@ static void from_html(char *text) // line breaks only: the rest of the HTML is s
 static void edit_note(int64_t note)
 {
     char **names, **values;
-    int count = note_fields(note, &names, &values), at = count ? choose("Edit which field?", (const char *const *)names, count, 0) : -1;
+    int count = note_fields(note, &names, &values), at = count ? choose(_("Edit which field?"), (const char *const *)names, count, 0) : -1;
     if (at >= 0) {
-        if (strlen(values[at]) > 2900) message("Too long", "This field is too long to edit here. Edit it in Anki and import the deck again.");
+        if (strlen(values[at]) > 2900) message(_("Too long"), _("This field is too long to edit here. Edit it in Anki and import the deck again."));
         else {
             char *text = malloc(3000);
             if (text) {
@@ -213,25 +229,25 @@ static void study_screen(int64_t deck, const char *name)
         if (begin()) {
             if (any) draw_face(&f);
             else {
-                label("Done for now", TOP_W / 2, 70, 28, t.ink, true, TEXT_CENTER, 0);
+                label(_("Done for now"), TOP_W / 2, 70, 28, t.ink, true, TEXT_CENTER, 0);
                 label(name, TOP_W / 2, 116, 16, t.faint, false, TEXT_CENTER, TOP_W - 40);
-                label(learning ? "Some cards come back later today." : "Come back tomorrow for the next cards.", TOP_W / 2, 146, 16, t.faint, false, TEXT_CENTER, TOP_W - 20);
+                label(learning ? _("Some cards come back later today.") : _("Come back tomorrow for the next cards."), TOP_W / 2, 146, 16, t.faint, false, TEXT_CENTER, TOP_W - 20);
             }
             lower();
-            if (quiet_button(6, 6, 50, 28, "Decks")) act = LEAVE;
-            if (button(59, 6, 48, 28, "Undo", NULL, t.line, s.undo ? t.ink : t.faint)) act = UNDO;
+            if (quiet_button(6, 6, 50, 28, _("Decks"))) act = LEAVE;
+            if (button(59, 6, 48, 28, _("Undo"), NULL, t.line, s.undo ? t.ink : t.faint)) act = UNDO;
             if (any) {
-                if (quiet_button(110, 6, 46, 28, "More")) act = MENU;
-                if (f.sound_count && quiet_button(159, 6, 42, 28, "Play")) act = PLAY;
+                if (quiet_button(110, 6, 46, 28, _("More"))) act = MENU;
+                if (f.sound_count && quiet_button(159, 6, 42, 28, _("Play"))) act = PLAY;
                 counts(LOW_W - 12, 9, 16, fresh, learning, due);
-                if (!f.shown) { if (button(6, 40, LOW_W - 12, SCREEN_H - 46, "Show answer", "any of A B X Y", t.panel, t.ink)) act = SHOW; }
+                if (!f.shown) { if (button(6, 40, LOW_W - 12, SCREEN_H - 46, _("Show answer"), _("any of A B X Y"), t.panel, t.ink)) act = SHOW; }
                 else {
                     static const char *const NAMES[] = {"Again  B", "Hard  Y", "Good  A", "Easy  X"};
                     const uint32_t colors[] = {t.again, t.hard, t.good, t.easy};
                     for (int i = 0; i < 4; i++)
-                        if (button(6 + i % 2 * 156, 40 + i / 2 * 99, 152, 95, NAMES[i], f.wait[i], colors[i], 0xFFFFFF)) { act = ANSWER; rating = i + 1; }
+                        if (button(6 + i % 2 * 156, 40 + i / 2 * 99, 152, 95, _(NAMES[i]), f.wait[i], colors[i], 0xFFFFFF)) { act = ANSWER; rating = i + 1; }
                 }
-            } else if (button(60, 100, 200, 56, "Back to decks (A)", NULL, t.accent, 0xFFFFFF)) act = LEAVE;
+            } else if (button(60, 100, 200, 56, _("Back to decks (A)"), NULL, t.accent, 0xFFFFFF)) act = LEAVE;
             end();
         }
         bool next = false;
@@ -243,7 +259,7 @@ static void study_screen(int64_t deck, const char *name)
             // Counted from when they answer, not from when the card appeared.
             Schedule o = {settings.retention / 100.0, {60, 600}, 600, 36500, true};
             schedule(&o, &f.card, now(), f.next);
-            if (!study_answer(&s, &f.card, &f.next[rating - 1], rating, now(), took < 0 ? 0 : took > 60 ? 60 : (int)took)) message("Not saved", store_error());
+            if (!study_answer(&s, &f.card, &f.next[rating - 1], rating, now(), took < 0 ? 0 : took > 60 ? 60 : (int)took)) message(_("Not saved"), store_error());
             next = true;
         }
         if (act == UNDO && s.undo) {
@@ -254,19 +270,19 @@ static void study_screen(int64_t deck, const char *name)
         if (act == MENU) {
             static const char *const OPTIONS[] = {"Edit this note", "Skip until tomorrow", "Never show this card again", "Delete this note", "About this card"};
             int64_t note = f.card.note;
-            switch (choose("This card", OPTIONS, 5, 0)) {
+            switch (pick(_("This card"), OPTIONS, 5)) {
             case 0: edit_note(note); if (card_load(f.card.id, &c)) any = face_open(&f, &c); break;
             case 1: note_bury(note, now()); study_drop(&s, now()); next = true; break;
             case 2: card_suspend(f.card.id); study_drop(&s, now()); next = true; break;
-            case 3: if (sure("Delete this note and all its cards?", "Yes, delete it")) { note_delete(note); study_drop(&s, now()); next = true; } break;
+            case 3: if (sure(_("Delete this note and all its cards?"))) { note_delete(note); study_drop(&s, now()); next = true; } break;
             case 4: {
-                static const char *const STATES[] = {"New", "Learning", "Review", "Learning again"};
-                char b[300], when[20] = "never";
+                char b[500], when[40];
+                snprintf(when, sizeof when, "%s", _("never"));
                 time_t last = f.card.last;
                 if (last) strftime(when, sizeof when, "%d/%m/%Y", gmtime(&last));
-                snprintf(b, sizeof b, "%s. Seen %d times, forgotten %d times. Last seen: %s. Memory lasts about %.1f days. Difficulty %.1f of 10.",
-                    STATES[f.card.state & 3], f.card.reps, f.card.lapses, when, f.card.stability, f.card.difficulty);
-                message("About this card", b);
+                snprintf(b, sizeof b, _("Seen %d times, forgotten %d times. Last seen: %s. Memory lasts about %.1f days. Difficulty %.1f of 10."),
+                    f.card.reps, f.card.lapses, when, f.card.stability, f.card.difficulty);
+                message(_("About this card"), b);
             }
             }
             awake = 3;
@@ -309,12 +325,12 @@ static void job_run(void)
         gspWaitForVBlank();
         if (!begin()) continue;
         int at = job.at, total = job.total;
-        label(job.export ? "Exporting" : "Importing", TOP_W / 2, 70, 24, t.ink, true, TEXT_CENTER, 0);
-        label(job.stage, TOP_W / 2, 112, 16, t.faint, false, TEXT_CENTER, 0);
+        label(job.export ? _("Exporting") : _("Importing"), TOP_W / 2, 70, 24, t.ink, true, TEXT_CENTER, 0);
+        label(_(job.stage), TOP_W / 2, 112, 16, t.faint, false, TEXT_CENTER, 0);
         panel(60, 146, 280, 12, t.line);
         if (total > 0 && at > 0) panel(60, 146, 4 + (int)(276LL * (at < total ? at : total) / total), 12, t.accent);
         lower();
-        label("Please keep the console on.", LOW_W / 2, 108, 15, t.faint, false, TEXT_CENTER, 0);
+        label(_("Please keep the console on."), LOW_W / 2, 108, 15, t.faint, false, TEXT_CENTER, 0);
         end();
     }
     if (worker) { threadJoin(worker, U64_MAX); threadFree(worker); }
@@ -326,17 +342,19 @@ static void import_run(const char *path)
     memset(&job, 0, sizeof job);
     job.path = path;
     job_run();
-    char b[300], more[60] = "";
+    char b[600], more[120] = "";
     ImportResult *r = &job.result;
-    if (r->progress) snprintf(more, sizeof more, " Newer progress for %d cards.", r->progress);
-    if (job.ok) snprintf(b, sizeof b, "%d new cards, %d notes updated, %d pictures and sounds.%s%s", r->cards, r->updated, r->media, more,
-        r->media ? " Keep the file on the SD card: the pictures and sounds are read from it." : "");
-    message(job.ok ? "Imported" : "Could not import", job.ok ? b : r->message);
+    if (r->progress) snprintf(more, sizeof more, _(" Newer progress for %d cards."), r->progress);
+    if (job.ok) {
+        int n = snprintf(b, sizeof b, _("%d new cards, %d notes updated, %d pictures and sounds."), r->cards, r->updated, r->media);
+        snprintf(b + n, sizeof b - n, "%s%s", more, r->media ? _(" Keep the file on the SD card: the pictures and sounds are read from it.") : "");
+    }
+    message(job.ok ? _("Imported") : _("Could not import"), job.ok ? b : _(r->message));
 }
 
 static void export_run(int64_t deck, const char *name) // deck 0: everything
 {
-    char path[420], clean[80], b[400];
+    char path[420], clean[80], b[600];
     size_t n = 0;
     // As many whole letters as fit, without those a file name cannot have.
     for (const char *p = name; *p; ) {
@@ -353,8 +371,11 @@ static void export_run(int64_t deck, const char *name) // deck 0: everything
     memset(&job, 0, sizeof job);
     job.path = path; job.deck = deck; job.export = true;
     job_run();
-    if (job.ok) snprintf(b, sizeof b, "%d cards and %d answers are in 3ds/kioku/to-anki/%s.apkg. On the computer, open it with the Kioku add-on for Anki.", job.written.cards, job.written.answers, clean);
-    message(job.ok ? "Ready for Anki" : "Could not export", job.ok ? b : job.written.message);
+    if (job.ok) {
+        int at = snprintf(b, sizeof b, _("%d cards and %d answers are in this file on the SD card:"), job.written.cards, job.written.answers);
+        snprintf(b + at, sizeof b - at, "\n3ds/kioku/to-anki/\n%s.apkg\n%s", clean, _("On the computer, open it with the Kioku add-on for Anki."));
+    }
+    message(job.ok ? _("Ready for Anki") : _("Could not export"), job.ok ? b : _(job.written.message));
 }
 
 typedef struct { char *path; const char *name; int size; } Found;
@@ -392,11 +413,15 @@ static void import_screen(void)
 {
     Found *files;
     int n = find_files(&files);
-    if (!n) message("No decks found", "Copy .apkg files from Anki (or .txt files with a tab between question and answer) to the folder 3ds/kioku/decks on the SD card.");
+    if (!n) {
+        char b[400];
+        snprintf(b, sizeof b, "%s\n3ds/kioku/decks", _("Copy .apkg files from Anki (or .txt files with a tab between question and answer) to this folder on the SD card:"));
+        message(_("No decks found"), b);
+    }
     else {
         const char **names = malloc(n * sizeof *names);
         for (int i = 0; names && i < n; i++) names[i] = files[i].name;
-        int at = names ? choose("Import a deck", names, n, 0) : -1;
+        int at = names ? choose(_("Import a deck"), names, n, 0) : -1;
         if (at >= 0) import_run(files[at].path);
         free(names);
     }
@@ -412,13 +437,13 @@ static int64_t pick_deck(int64_t selected)
     const char **names = malloc((n + 1) * sizeof *names);
     int64_t id = 0;
     if (names) {
-        names[0] = "+ New deck";
+        names[0] = _("+ New deck");
         for (int i = 0; i < n; i++) { names[i + 1] = d[i].name; if (d[i].id == selected) at = i + 1; }
-        at = choose("Add to which deck?", names, n + 1, at);
+        at = choose(_("Add to which deck?"), names, n + 1, at);
         if (at > 0) id = d[at - 1].id;
         else if (at == 0) {
             char name[300] = "";
-            if (type_text("Name of the new deck (A::B puts B inside A)", name, sizeof name) && *name) id = deck_make(name);
+            if (type_text(_("Name of the new deck (A::B puts B inside A)"), name, sizeof name) && *name) id = deck_make(name);
         }
     }
     free(names);
@@ -432,20 +457,20 @@ static void add_screen(int64_t selected)
     int added = 0;
     while (deck && !leaving) {
         *front = *back = 0;
-        if (!type_text("Question", front, sizeof front) || !*front) break;
-        if (!type_text("Answer", back, sizeof back)) break;
+        if (!type_text(_("Question"), front, sizeof front) || !*front) break;
+        if (!type_text(_("Answer"), back, sizeof back)) break;
         static const char *const WAYS[] = {"Question to answer", "Both ways (two cards)", "Throw it away"};
-        int way = choose(front, WAYS, 3, 0);
+        int way = pick(front, WAYS, 3);
         if (way == 0 || way == 1) {
             Str q = {0}, a = {0};
             to_html(front, &q); to_html(back, &a);
-            if (note_add(deck, q.p, a.p, way == 1)) added++; else message("Not saved", store_error());
+            if (note_add(deck, q.p, a.p, way == 1)) added++; else message(_("Not saved"), store_error());
             str_free(&q); str_free(&a);
         }
         static const char *const MORE[] = {"Add another card", "Finished"};
         char title[60];
-        snprintf(title, sizeof title, "Notes added: %d", added);
-        if (choose(title, MORE, 2, 0) != 0) break;
+        snprintf(title, sizeof title, _("Notes added: %d"), added);
+        if (pick(title, MORE, 2) != 0) break;
     }
 }
 
@@ -459,7 +484,7 @@ static void stats_screen(void)
         bool back = down & (KEY_B | KEY_START | KEY_A);
         if (begin()) {
             char b[80];
-            label("Last 12 weeks", 16, 10, 16, t.ink, true, TEXT_LEFT, 0);
+            label(_("Last 12 weeks"), 16, 10, 16, t.ink, true, TEXT_LEFT, 0);
             int most = 1, weekday = (int)((day_of(now()) + 3) % 7); // day 0 was a Thursday
             for (int i = 0; i < 84; i++) if (s.past[i] > most) most = s.past[i];
             for (int i = 0; i < 84; i++) {
@@ -470,22 +495,22 @@ static void stats_screen(void)
             }
             snprintf(b, sizeof b, "%d", s.streak);
             label(b, 316, 34, 40, t.ink, true, TEXT_CENTER, 0);
-            label(s.streak == 1 ? "day in a row" : "days in a row", 316, 88, 14, t.faint, false, TEXT_CENTER, 0);
-            snprintf(b, sizeof b, "Today: %d answers, %d min", s.today, s.minutes);
+            label(s.streak == 1 ? _("day in a row") : _("days in a row"), 316, 88, 14, t.faint, false, TEXT_CENTER, 0);
+            snprintf(b, sizeof b, _("Today: %d answers, %d min"), s.today, s.minutes);
             label(b, 16, 178, 16, t.ink, false, TEXT_LEFT, 370);
-            if (s.answered) snprintf(b, sizeof b, "Remembered in the last 30 days: %d%%", (s.right * 100 + s.answered / 2) / s.answered);
-            else snprintf(b, sizeof b, "Remembered: known after your first reviews");
+            if (s.answered) snprintf(b, sizeof b, _("Remembered in the last 30 days: %d%%"), (s.right * 100 + s.answered / 2) / s.answered);
+            else snprintf(b, sizeof b, "%s", _("Remembered: known after your first reviews"));
             label(b, 16, 204, 16, t.ink, false, TEXT_LEFT, 370);
             lower();
-            snprintf(b, sizeof b, "Cards: %d", s.total);
+            snprintf(b, sizeof b, _("Cards: %d"), s.total);
             label(b, 12, 9, 15, t.ink, true, TEXT_LEFT, 0);
-            if (quiet_button(LOW_W - 78, 5, 70, 26, "Back (B)")) back = true;
+            if (quiet_button(LOW_W - 78, 5, 70, 26, _("Back (B)"))) back = true;
             int parts[] = {s.mature, s.young, s.fresh}, x = 12;
             uint32_t colors[] = {t.good, t.hard, t.accent};
             static const char *const NAMES[] = {"Known well", "Learning", "New"};
             for (int i = 0; i < 3 && s.total; i++) { int w = (int)((int64_t)parts[i] * 296 / s.total); if (w) box(x, 40, w, 14, colors[i]); x += w; }
-            for (int i = 0; i < 3; i++) { snprintf(b, sizeof b, "%s %d", NAMES[i], parts[i]); box(12 + i * 104, 64, 8, 8, colors[i]); label(b, 24 + i * 104, 60, 12, t.ink, false, TEXT_LEFT, 90); }
-            label("Reviews in the next 14 days", 12, 88, 14, t.ink, true, TEXT_LEFT, 0);
+            for (int i = 0; i < 3; i++) { snprintf(b, sizeof b, "%s %d", _(NAMES[i]), parts[i]); box(12 + i * 104, 64, 8, 8, colors[i]); label(b, 24 + i * 104, 60, 12, t.ink, false, TEXT_LEFT, 90); }
+            label(_("Reviews in the next 14 days"), 12, 88, 14, t.ink, true, TEXT_LEFT, 0);
             most = 1;
             for (int i = 0; i < 14; i++) if (s.next[i] > most) most = s.next[i];
             for (int i = 0; i < 14; i++) {
@@ -495,7 +520,7 @@ static void stats_screen(void)
                 box(12 + i * 21, 212 - h, 18, h, t.accent);
                 snprintf(b, sizeof b, "%d", s.next[i]);
                 if (s.next[i]) label(b, 21 + i * 21, 196 - h, 10, t.faint, false, TEXT_CENTER, 0);
-                if (i % 7 == 0 || i == 13) label(i == 0 ? "today" : i == 7 ? "+7" : "+13", i ? 21 + i * 21 : 12, 215, 11, t.faint, false, i ? TEXT_CENTER : TEXT_LEFT, 0);
+                if (i % 7 == 0 || i == 13) label(i == 0 ? _("today") : i == 7 ? "+7" : "+13", i ? 21 + i * 21 : 12, 215, 11, t.faint, false, i ? TEXT_CENTER : TEXT_LEFT, 0);
             }
             end();
         }
@@ -505,43 +530,47 @@ static void stats_screen(void)
 }
 
 // ---- settings ----
+static const char *const LANGUAGE_NAMES[] = {"English", "Français", "العربية"};
 static void settings_screen(void)
 {
-    static const char *const NAMES[] = {"New cards each day", "Reviews each day", "Remember goal", "Text size", "Colours", "Play sounds"};
+    static const char *const NAMES[] = {"New cards each day", "Reviews each day", "Remember goal", "Text size", "Colours", "Play sounds", "Language"};
     static const char *const ABOUT[] = {"More new cards now, more reviews later.", "The most reviews a deck shows in one day.",
-        "Higher: you forget less, and review more.", "The size of the text on the cards.", "Dark is easier on the eyes at night.", "Play a card's sounds when it appears."};
+        "Higher: you forget less, and review more.", "The size of the text on the cards.", "Dark is easier on the eyes at night.", "Play a card's sounds when it appears.", "The language of the menus. Cards stay as they are."};
     static const char *const TEXT[] = {"Small", "Normal", "Large", "Huge"};
     int at = 0;
     awake = 3;
     while (tick()) {
         int change = 0;
         bool back = down & (KEY_B | KEY_START);
-        if (down & KEY_DOWN) at = (at + 1) % 6;
-        if (down & KEY_UP) at = (at + 5) % 6;
+        if (down & KEY_DOWN) at = (at + 1) % 7;
+        if (down & KEY_UP) at = (at + 6) % 7;
         u32 again = hidKeysDownRepeat();
         if (again & KEY_LEFT) change = -1;
         if (again & (KEY_RIGHT | KEY_A)) change = 1;
         if (begin()) {
-            label("Settings", TOP_W / 2, 60, 24, t.ink, true, TEXT_CENTER, 0);
-            label(ABOUT[at], TOP_W / 2, 104, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
-            label(audio_ready() ? "" : "No sound: dump the DSP firmware with Luma3DS or DSP1.", TOP_W / 2, 200, 12, t.faint, false, TEXT_CENTER, TOP_W - 16);
+            label(_("Settings"), TOP_W / 2, 60, 24, t.ink, true, TEXT_CENTER, 0);
+            label(_(ABOUT[at]), TOP_W / 2, 104, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
+            label(audio_ready() ? "" : _("No sound: dump the DSP firmware with Luma3DS or DSP1."), TOP_W / 2, 200, 12, t.faint, false, TEXT_CENTER, TOP_W - 16);
             lower();
-            if (quiet_button(LOW_W - 78, 4, 70, 26, "Back (B)")) back = true;
-            for (int i = 0; i < 6; i++) {
-                int y = 34 + i * 34;
+            bool right = settings.language == IN_ARABIC;
+            int x = right ? 16 : 186;
+            if (quiet_button(right ? 8 : LOW_W - 78, 4, 70, 26, _("Back (B)"))) back = true;
+            for (int i = 0; i < 7; i++) {
+                int y = 34 + i * 29;
                 char v[24];
-                panel(8, y, LOW_W - 16, 31, t.panel);
-                if (i == at) box(8, y + 2, 4, 27, t.accent);
-                label(NAMES[i], 20, y + 6, 14, t.ink, i == at, TEXT_LEFT, 170);
+                panel(8, y, LOW_W - 16, 27, t.panel);
+                if (i == at) box(right ? LOW_W - 12 : 8, y + 2, 4, 23, t.accent);
+                label(_(NAMES[i]), right ? LOW_W - 20 : 20, y + 4, 14, t.ink, i == at, right ? TEXT_RIGHT : TEXT_LEFT, 170);
                 if (i == 0) snprintf(v, sizeof v, "%d", settings.new_per_day);
                 if (i == 1) snprintf(v, sizeof v, "%d", settings.reviews_per_day);
                 if (i == 2) snprintf(v, sizeof v, "%d%%", settings.retention);
-                if (i == 3) snprintf(v, sizeof v, "%s", TEXT[settings.text_size]);
-                if (i == 4) snprintf(v, sizeof v, "%s", settings.dark ? "Dark" : "Light");
-                if (i == 5) snprintf(v, sizeof v, "%s", settings.autoplay ? "Yes" : "No");
-                label(v, 245, y + 6, 14, t.ink, true, TEXT_CENTER, 62);
-                if (button(186, y + 2, 28, 27, "-", NULL, t.line, t.ink)) { at = i; change = -1; }
-                if (button(276, y + 2, 28, 27, "+", NULL, t.line, t.ink)) { at = i; change = 1; }
+                if (i == 3) snprintf(v, sizeof v, "%s", _(TEXT[settings.text_size]));
+                if (i == 4) snprintf(v, sizeof v, "%s", settings.dark ? _("Dark") : _("Light"));
+                if (i == 5) snprintf(v, sizeof v, "%s", settings.autoplay ? _("Yes") : _("No"));
+                if (i == 6) snprintf(v, sizeof v, "%s", LANGUAGE_NAMES[settings.language]);
+                label(v, x + 59, y + 4, 14, t.ink, true, TEXT_CENTER, 62);
+                if (button(x, y + 2, 28, 23, "-", NULL, t.line, t.ink)) { at = i; change = -1; }
+                if (button(x + 90, y + 2, 28, 23, "+", NULL, t.line, t.ink)) { at = i; change = 1; }
             }
             end();
         }
@@ -553,6 +582,7 @@ static void settings_screen(void)
             if (at == 3) settings.text_size = CLAMP(settings.text_size + change, 0, 3);
             if (at == 4) { settings.dark = !settings.dark; set_theme(); }
             if (at == 5) settings.autoplay = !settings.autoplay;
+            if (at == 6) settings.language = (settings.language + change + LANGUAGES) % LANGUAGES;
         }
         if (back) break;
     }
@@ -565,24 +595,24 @@ static void deck_menu(const Deck *d)
 {
     static const char *const OPTIONS[] = {"Send progress to Anki", "Rename", "Bring back hidden cards", "Delete this deck"};
     char b[300];
-    switch (choose(d->leaf, OPTIONS, 4, 0)) {
+    switch (pick(d->leaf, OPTIONS, 4)) {
     case 0: {
         static const char *const WHAT[] = {"This deck", "All my decks"};
-        int what = choose("Send to Anki", WHAT, 2, 0);
+        int what = pick(_("Send to Anki"), WHAT, 2);
         if (what == 0) export_run(d->id, d->leaf);
         if (what == 1) export_run(0, "All decks");
         break;
     }
     case 1:
         snprintf(b, sizeof b, "%s", d->name);
-        if (type_text("Deck name", b, sizeof b) && !deck_rename(d->id, b)) message("Not renamed", "Another deck has this name already, or the name cannot be used.");
+        if (type_text(_("Deck name"), b, sizeof b) && !deck_rename(d->id, b)) message(_("Not renamed"), _("Another deck has this name already, or the name cannot be used."));
         break;
     case 2:
-        snprintf(b, sizeof b, "%d cards are back.", deck_unsuspend(d->id));
-        message("Hidden cards", b);
+        snprintf(b, sizeof b, _("%d cards are back."), deck_unsuspend(d->id));
+        message(_("Hidden cards"), b);
         break;
     case 3:
-        if (sure("Delete this deck, its cards and your progress?", "Yes, delete it")) deck_delete(d->id);
+        if (sure(_("Delete this deck, its cards and your progress?"))) deck_delete(d->id);
     }
 }
 
@@ -642,7 +672,7 @@ static void home_screen(void)
             time_t clock = now();
             struct tm *w = gmtime(&clock);
             label("Kioku", 16, 8, 20, t.accent, true, TEXT_LEFT, 0);
-            strftime(b, sizeof b, "%a %d %b  %H:%M", w);
+            strftime(b, sizeof b, settings.language == IN_ENGLISH ? "%a %d %b  %H:%M" : "%d/%m/%Y  %H:%M", w);
             label(b, TOP_W - 16, 12, 14, t.faint, false, TEXT_RIGHT, 0);
             if (count) {
                 Deck *k = &d[at];
@@ -653,17 +683,17 @@ static void home_screen(void)
                 for (int i = 0; i < 3; i++) {
                     snprintf(b, sizeof b, "%d", v[i]);
                     label(b, 16 + i * 126, 98, 36, v[i] ? colors[i] : t.faint, true, TEXT_LEFT, 0);
-                    label(NAMES[i], 16 + i * 126, 148, 14, t.faint, false, TEXT_LEFT, 0);
+                    label(_(NAMES[i]), 16 + i * 126, 148, 14, t.faint, false, TEXT_LEFT, 0);
                 }
-                snprintf(b, sizeof b, k->cards == 1 ? "%d card in this deck" : "%d cards in this deck", k->cards);
+                snprintf(b, sizeof b, k->cards == 1 ? _("%d card in this deck") : _("%d cards in this deck"), k->cards);
                 label(b, 16, 178, 14, t.faint, false, TEXT_LEFT, 0);
-                label("A study    X deck menu    Y add    START quit", 16, 214, 12, t.faint, false, TEXT_LEFT, 0);
+                label(_("A study    X deck menu    Y add    START quit"), 16, 214, 12, t.faint, false, TEXT_LEFT, 0);
             } else {
-                label("No decks yet", TOP_W / 2, 84, 24, t.ink, true, TEXT_CENTER, 0);
-                label("Import an Anki deck, or add your own cards.", TOP_W / 2, 124, 15, t.faint, false, TEXT_CENTER, 0);
+                label(_("No decks yet"), TOP_W / 2, 84, 24, t.ink, true, TEXT_CENTER, 0);
+                label(_("Import an Anki deck, or add your own cards."), TOP_W / 2, 124, 15, t.faint, false, TEXT_CENTER, 0);
             }
-            if (s.today) snprintf(b, sizeof b, "%d done today, %d in a row", s.today, s.streak);
-            else snprintf(b, sizeof b, "%d in a row", s.streak);
+            if (s.today) snprintf(b, sizeof b, _("%d done today, %d in a row"), s.today, s.streak);
+            else snprintf(b, sizeof b, _("%d in a row"), s.streak);
             if (s.streak) label(b, TOP_W - 16, 178, 14, t.faint, false, TEXT_RIGHT, 0);
             lower();
             for (int i = 0; i < count; i++) {
@@ -682,7 +712,7 @@ static void home_screen(void)
             box(0, ROOM, LOW_W, SCREEN_H - ROOM, t.paper);
             box(0, ROOM, LOW_W, 1, t.line);
             static const char *const BAR[] = {"Import", "Add", "Stats", "Settings"};
-            for (int i = 0; i < 4; i++) if (button(5 + i * 78, ROOM + 7, 75, 35, BAR[i], NULL, i ? t.line : t.accent, i ? t.ink : 0xFFFFFF)) act = IMPORT + i;
+            for (int i = 0; i < 4; i++) if (button(5 + i * 78, ROOM + 7, 75, 35, _(BAR[i]), NULL, i ? t.line : t.accent, i ? t.ink : 0xFFFFFF)) act = IMPORT + i;
             end();
         }
         if (act == QUIT) break;
@@ -710,6 +740,16 @@ static void refuse(const char *why) // when even text cannot be drawn
     while (aptMainLoop()) { hidScanInput(); if (hidKeysDown() & KEY_START) break; gspWaitForVBlank(); }
 }
 
+static const char *const WELCOME[] = {"romfs:/Welcome.txt", "romfs:/Bienvenue.txt", "romfs:/Marhaba.txt"};
+static void first_language(void) // asked once; the console's own language is proposed
+{
+    u8 system = 0;
+    if (R_SUCCEEDED(cfguInit())) { CFGU_GetSystemLanguage(&system); cfguExit(); }
+    int at = choose("Language / Langue / اللغة", LANGUAGE_NAMES, LANGUAGES, system == CFG_LANGUAGE_FR ? IN_FRENCH : IN_ENGLISH);
+    settings.language = at < 0 ? IN_ENGLISH : at;
+    settings_save();
+}
+
 int main(void)
 {
     gfxInitDefault();
@@ -732,7 +772,7 @@ int main(void)
     else {
         set_theme();
         audio_start();
-        if (first) { ImportResult r; import_file("romfs:/Welcome.txt", FOLDER "/import.tmp", now(), &r, NULL); }
+        if (first) { first_language(); ImportResult r; import_file(WELCOME[settings.language], FOLDER "/import.tmp", now(), &r, NULL); }
         home_screen();
         audio_stop();
         store_close();

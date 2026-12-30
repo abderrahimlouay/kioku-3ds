@@ -201,7 +201,7 @@ bool type_text(const char *hint, char *text, size_t size)
             }
             int y5 = ROW(5);
             const int H = SCREEN_H - 2 - y5;
-            if (key(1, y5, 50, H, "Cancel", 13, t.line, t.ink)) done = -1;
+            if (key(1, y5, 50, H, _("Cancel"), 13, t.line, t.ink)) done = -1;
             if (key(53, y5, 40, H, language == ARABIC_KEYS ? "ABC" : "عربي", 14, t.line, t.ink)) layer = language = language == ARABIC_KEYS ? LATIN_KEYS : ARABIC_KEYS;
             if (key(95, y5, 36, H, layer != NUMBER_KEYS ? "123" : language == ARABIC_KEYS ? "ابت" : "abc", 14, t.line, t.ink)) layer = layer == NUMBER_KEYS ? language : NUMBER_KEYS;
             if (key(133, y5, 98, H, language == ARABIC_KEYS ? "مسافة" : "space", 13, t.panel, t.faint)) typed = " ";

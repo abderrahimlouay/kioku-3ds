@@ -474,9 +474,12 @@ int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int
 {
     Kept *k = keep(text, px, bold, max);
     int w = k->layout.width, left = align == TEXT_CENTER ? x - w / 2 : align == TEXT_RIGHT ? x - w : x;
+    // Arabic is drawn larger, on a taller line: keep its middle where Latin letters have theirs.
+    y -= (k->layout.height - keep("A", px, bold, 0)->layout.height) / 2;
     layout_draw(&k->layout, left - (4000 - w) / 2, y, -100, 1000, color, false);
     return w;
 }
+int label_width(const char *text, int px, bool bold) { return keep(text, px, bold, 0)->layout.width; }
 void label_middle(const char *text, int x, int y, int px, uint32_t color, bool bold)
 {
     Kept *k = keep(text, px, bold, 0);

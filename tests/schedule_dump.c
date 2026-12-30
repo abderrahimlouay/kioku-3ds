@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "../src/core/core.h"
+Settings settings; // English
 int main(void)
 {
     Schedule o = {.9, {60, 600}, 600, 36500, false};

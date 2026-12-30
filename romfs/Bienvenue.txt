@@ -1,0 +1,8 @@
+#separator:tab
+#html:true
+#deck:Bienvenue
+Bienvenue dans <b>Kioku</b> !<br><br>Appuyez sur <b>A</b> ou touchez l'écran du bas pour voir la réponse.	Dites maintenant si vous la saviez. <b>Correct</b> (A) est le choix habituel.<br><br>Sous chaque bouton : quand la carte reviendra.
+Comment apporter mes paquets Anki ?	Exportez-les d'Anki en <b>.apkg</b>, copiez-les dans <b>3ds/kioku/decks</b> sur la carte SD, puis choisissez <b>Importer</b>.
+J'ai appuyé sur le mauvais bouton !	<b>L</b> annule la dernière réponse.
+Le texte ne tient pas sur l'écran.	Faites-le défiler avec le <b>Pad circulaire</b>. La taille du texte est dans les réglages.
+Comment envoyer ma progression vers Anki ?	Dans la liste des paquets, appuyez sur <b>X</b>, puis <b>Envoyer vers Anki</b>.

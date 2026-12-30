@@ -5,7 +5,7 @@
 #include "core.h"
 
 sqlite3 *db;
-Settings settings = {20, 200, 90, 1, 0, 1};
+Settings settings = {20, 200, 90, 1, 0, 1, IN_ENGLISH};
 static char error[200];
 
 static const char SCHEMA[] =
@@ -88,7 +88,7 @@ void unicase(sqlite3 *database) { sqlite3_create_collation(database, "unicase", 
 
 static struct { const char *name; int *value; } saved[] = {
     {"new_per_day", &settings.new_per_day}, {"reviews_per_day", &settings.reviews_per_day}, {"retention", &settings.retention},
-    {"text_size", &settings.text_size}, {"dark", &settings.dark}, {"autoplay", &settings.autoplay}};
+    {"text_size", &settings.text_size}, {"dark", &settings.dark}, {"autoplay", &settings.autoplay}, {"language", &settings.language}};
 
 // Version 0.1 on the console stored the last numbers of an answer wrongly: "last" became 0, "difficulty" holds the bits of the
 // real number read as a whole number, and "lapses" is missing. Undo then gave those to the card.

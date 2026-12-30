@@ -115,12 +115,12 @@ void interval_text(const Card *c, int64_t now, char *out, size_t size)
 {
     if (c->state != REVIEW) {
         int64_t minutes = (c->due - now + 30) / 60;
-        if (minutes < 60) snprintf(out, size, "%d min", minutes < 1 ? 1 : (int)minutes);
-        else snprintf(out, size, "%.3g h", minutes / 60.0);
+        if (minutes < 60) snprintf(out, size, _("%d min"), minutes < 1 ? 1 : (int)minutes);
+        else snprintf(out, size, _("%.3g h"), minutes / 60.0);
         return;
     }
     int days = (int)(day_of(c->due) - day_of(now));
-    if (days < 31) snprintf(out, size, days == 1 ? "%d day" : "%d days", days);
-    else if (days < 365) snprintf(out, size, "%.1f mo", days / 30.4);
-    else snprintf(out, size, "%.1f yr", days / 365.0);
+    if (days < 31) snprintf(out, size, days == 1 ? _("%d day") : _("%d days"), days);
+    else if (days < 365) snprintf(out, size, _("%.1f mo"), days / 30.4);
+    else snprintf(out, size, _("%.1f yr"), days / 365.0);
 }

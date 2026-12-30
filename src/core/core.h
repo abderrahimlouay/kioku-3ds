@@ -14,6 +14,10 @@ void str_free(Str *s);
 int utf8_get(const char *text, size_t length, uint32_t *code); // bytes used, at least 1
 void str_utf8(Str *s, uint32_t code);
 
+// ---- the words of the interface (words.c) ----
+enum { IN_ENGLISH, IN_FRENCH, IN_ARABIC, LANGUAGES };
+const char *_(const char *english); // in the language of the settings; texts that are not ours come back as they are
+
 // ---- scheduling (FSRS-6) ----
 enum { NEW, LEARNING, REVIEW, RELEARNING };
 enum { AGAIN = 1, HARD, GOOD, EASY };
@@ -42,7 +46,7 @@ typedef struct {
     bool folded, parent;
     int fresh, learning, due, cards; // with the decks below it, after the daily limits
 } Deck;
-typedef struct { int new_per_day, reviews_per_day, retention, text_size, dark, autoplay; } Settings;
+typedef struct { int new_per_day, reviews_per_day, retention, text_size, dark, autoplay, language; } Settings;
 typedef struct { int today, minutes, streak, total, mature, young, fresh, right, answered; int past[84], next[14]; } Stats;
 
 extern sqlite3 *db;
