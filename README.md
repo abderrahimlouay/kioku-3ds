@@ -84,4 +84,4 @@ tests/run.sh    # tests on the PC: pip install anki fsrs pillow
 
 SQLite, HarfBuzz, FreeType, FriBidi, stb, dr_libs, libjpeg-turbo, Opus, zlib, zstd, libctru and citro2d. Fonts: Noto and DejaVu Sans. Their licences are in [`licenses`](licenses).
 
-A fan project, not affiliated with Anki or Nintendo.
+A fan project, not affiliated with Anki or Nintendo. The console picture on the website is a template by NintenToadArt.
