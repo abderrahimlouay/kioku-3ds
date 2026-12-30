@@ -80,6 +80,10 @@ tests/run.sh    # tests on the PC: pip install anki fsrs pillow
 | `tools` | Makes the fonts and the icon |
 | `docs` | The website |
 
+## Licence
+
+Kioku's own code is under the [MIT licence](LICENSE). The libraries in `third_party`, the fonts in `romfs/fonts` and the console picture on the website belong to their authors and keep their own terms.
+
 ## Credits
 
 SQLite, HarfBuzz, FreeType, FriBidi, stb, dr_libs, libjpeg-turbo, Opus, zlib, zstd, libctru and citro2d. Fonts: Noto and DejaVu Sans. Their licences are in [`licenses`](licenses).
