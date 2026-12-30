@@ -1,3 +1,4 @@
+#include <arpa/inet.h>
 #include <dirent.h>
 #include <malloc.h>
 #include <stdio.h>
@@ -5,6 +6,7 @@
 #include <string.h>
 #include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 #include "screen.h"
 
 u32 __stacksize__ = 256 * 1024;
@@ -409,22 +411,87 @@ static int find_files(Found **out)
     *out = f;
     return n;
 }
+// Decks through the browser of a computer or phone. True when they want to import the last one that came in.
+static bool wifi_screen(char *path, size_t size)
+{
+    static Web w;
+    char address[60];
+    u32 status = 0;
+    bool wanted = false, on = false;
+    void *memory = memalign(0x1000, 0x100000);
+    if (R_SUCCEEDED(acInit())) { ACU_GetWifiStatus(&status); acExit(); }
+    bool network = memory && R_SUCCEEDED(socInit(memory, 0x100000));
+    struct in_addr ip = {.s_addr = network ? gethostid() : 0};
+    const int PORT = 8080;
+    if (network && status && ip.s_addr) on = web_start(&w, PORT, 1000 + (int)((svcGetSystemTick() ^ (u64)osGetTime() * 7919) % 9000), FOLDER "/decks", FOLDER "/to-anki");
+    if (on) {
+        snprintf(address, sizeof address, "http://%s:%d/%d", inet_ntoa(ip), PORT, w.code);
+        aptSetHomeAllowed(false);
+        aptSetSleepAllowed(false);
+        awake = 3;
+        int64_t drawn = -1;
+        while (!wanted && !w.stopped && tick()) {
+            web_step(&w);
+            if (w.receiving && w.at / 200000 != drawn) { drawn = w.at / 200000; awake = 2; }
+            if (w.changed) { w.changed = false; drawn = -1; awake = 3; }
+            bool ready = w.files && !w.receiving, back = down & (KEY_B | KEY_START);
+            if (ready && down & KEY_A) wanted = true;
+            // While a file comes in, no time is lost waiting for the screen.
+            if (w.receiving && !awake && !back) { svcSleepThread(1000000); continue; }
+            if (begin()) {
+                label(_("Decks over Wi-Fi"), TOP_W / 2, 20, 22, t.ink, true, TEXT_CENTER, TOP_W - 20);
+                label(_("On a computer or phone on the same Wi-Fi,"), TOP_W / 2, 66, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
+                label(_("open this address in the browser:"), TOP_W / 2, 88, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
+                label(address, TOP_W / 2, 118, 20, t.accent, true, TEXT_CENTER, TOP_W - 8);
+                if (w.receiving) {
+                    label(w.name, TOP_W / 2, 164, 15, t.ink, false, TEXT_CENTER, TOP_W - 40);
+                    panel(60, 196, 280, 12, t.line);
+                    if (w.at) panel(60, 196, 4 + (int)(276 * w.at / w.total), 12, t.accent);
+                } else if (w.files) {
+                    label(_("Received:"), TOP_W / 2, 160, 15, t.good, true, TEXT_CENTER, 0);
+                    label(w.name, TOP_W / 2, 184, 15, t.ink, false, TEXT_CENTER, TOP_W - 40);
+                }
+                lower();
+                if (ready && button(40, 60, 240, 60, _("Import it now (A)"), NULL, t.accent, 0xFFFFFF)) wanted = true;
+                if (button(40, ready ? 134 : 90, 240, 60, _("Back (B)"), NULL, t.line, t.ink)) back = true;
+                end();
+            }
+            if (back) break;
+        }
+        if (wanted) snprintf(path, size, FOLDER "/decks/%s", w.name);
+        bool stopped = w.stopped;
+        web_stop(&w);
+        aptSetHomeAllowed(true);
+        aptSetSleepAllowed(true);
+        if (stopped) message(_("Closed"), _("Someone on this Wi-Fi tried many wrong addresses, so the connection was closed."));
+    }
+    if (network) socExit();
+    free(memory);
+    if (!on) message(_("No Wi-Fi"), _("Connect the console to the Internet in the System Settings, then try again."));
+    awake = 3;
+    return wanted;
+}
 static void import_screen(void)
 {
     Found *files;
     int n = find_files(&files);
-    if (!n) {
-        char b[400];
-        snprintf(b, sizeof b, "%s\n3ds/kioku/decks", _("Copy .apkg files from Anki (or .txt files with a tab between question and answer) to this folder on the SD card:"));
-        message(_("No decks found"), b);
+    const char **names = malloc((n + 2) * sizeof *names);
+    if (names) {
+        names[0] = _("+ Receive over Wi-Fi");
+        for (int i = 0; i < n; i++) names[i + 1] = files[i].name;
+        if (!n) names[1] = _("+ From the SD card");
+        int at = choose(_("Import a deck"), names, n ? n + 1 : 2, n ? 1 : 0);
+        if (at == 0) {
+            char path[400];
+            if (wifi_screen(path, sizeof path)) import_run(path);
+        } else if (at > 0 && n) import_run(files[at - 1].path);
+        else if (at > 0) {
+            char b[400];
+            snprintf(b, sizeof b, "%s\n3ds/kioku/decks", _("Copy .apkg files from Anki (or .txt files with a tab between question and answer) to this folder on the SD card:"));
+            message(_("No decks found"), b);
+        }
     }
-    else {
-        const char **names = malloc(n * sizeof *names);
-        for (int i = 0; names && i < n; i++) names[i] = files[i].name;
-        int at = names ? choose(_("Import a deck"), names, n, 0) : -1;
-        if (at >= 0) import_run(files[at].path);
-        free(names);
-    }
+    free(names);
     for (int i = 0; i < n; i++) free(files[i].path);
     free(files);
 }

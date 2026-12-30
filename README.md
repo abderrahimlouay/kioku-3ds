@@ -28,6 +28,8 @@ You need a 3DS, 2DS or New 3DS that can run homebrew ([guide](https://3ds.hacks.
 
 Text files work too (`.txt`, `.csv`): question, tab, answer, one card on each line.
 
+**Over Wi-Fi** (new in 0.2), without taking the SD card out: choose **Import → Receive over Wi-Fi**. The console shows an address; open it in the browser of a computer or phone on the same Wi-Fi and drop your decks there. The same page lets you download the files for Anki. The page only exists while that screen is open, and the number at the end of the address changes each time. The connection is not encrypted, so use it on a network you trust.
+
 ## Send your progress back to Anki
 
 *New in 0.2, which is not released yet: build it from the source for now.*
@@ -52,6 +54,7 @@ Without the add-on, the file still works as a backup, and for new cards, in any 
 - Add and edit cards on the console with a touch keyboard: Arabic, Latin with accents, symbols
 - Statistics, dark theme, four text sizes
 - Menus in English, French and Arabic (new in 0.2)
+- Decks in and progress out over Wi-Fi, through any browser (new in 0.2)
 
 Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas.
 

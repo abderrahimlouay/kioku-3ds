@@ -130,6 +130,8 @@ AccessControlInfo:
     - APT:U
     - cfg:u
     - dsp::DSP
+    - soc:U
+    - ac:u
     - fs:USER
     - gsp::Gpu
     - hid:USER

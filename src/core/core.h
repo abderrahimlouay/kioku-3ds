@@ -100,6 +100,21 @@ typedef struct { char message[200]; int cards, answers; } ExportResult;
 // Writes a deck with those below it, or everything (deck 0), as an .apkg file.
 bool export_file(const char *path, const char *temporary, int64_t deck, int64_t now, ExportResult *result, Progress progress);
 
+// ---- decks over Wi-Fi (web.c) ----
+enum { WEB_CLIENTS = 5 };
+typedef struct { int socket, state; int64_t seen, left; Str text; size_t sent; bool closing; void *file; char name[300], part[600]; } WebClient;
+typedef struct {
+    int socket, code, misses, files;  // files: how many came in
+    bool stopped, receiving, changed; // stopped: too many wrong codes; changed: set for the screen, which clears it
+    char name[300];                   // of the last file
+    int64_t at, total;
+    const char *incoming, *outgoing;  // folders
+    WebClient clients[WEB_CLIENTS];
+} Web;
+bool web_start(Web *web, int port, int code, const char *incoming, const char *outgoing);
+void web_step(Web *web); // often; never waits
+void web_stop(Web *web);
+
 // ---- zip ----
 typedef struct { int number; uint32_t at, packed, size; uint16_t method; char name[24]; } ZipEntry;
 typedef struct { void *file; ZipEntry *entries; int count; } Zip;
