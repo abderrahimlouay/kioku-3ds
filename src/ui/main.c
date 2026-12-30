@@ -286,19 +286,18 @@ static void study_screen(int64_t deck, const char *name)
     awake = 3;
 }
 
-// ---- importing ----
-static struct { const char *path; ImportResult result; volatile bool done; bool ok; char stage[40]; volatile int at, total; } job;
+// ---- importing and exporting ----
+static struct { const char *path; int64_t deck; bool export; ImportResult result; ExportResult written; volatile bool done; bool ok; char stage[40]; volatile int at, total; } job;
 static void job_progress(const char *stage, int at, int total) { snprintf(job.stage, sizeof job.stage, "%s", stage); job.at = at; job.total = total; }
 static void job_work(void *unused)
 {
     (void)unused;
-    job.ok = import_file(job.path, FOLDER "/import.tmp", now(), &job.result, job_progress);
+    job.ok = job.export ? export_file(job.path, FOLDER "/export.tmp", job.deck, now(), &job.written, job_progress)
+        : import_file(job.path, FOLDER "/import.tmp", now(), &job.result, job_progress);
     job.done = true;
 }
-static void import_run(const char *path)
+static void job_run(void)
 {
-    memset(&job, 0, sizeof job);
-    job.path = path;
     strcpy(job.stage, "Opening");
     aptSetHomeAllowed(false);
     aptSetSleepAllowed(false);
@@ -306,11 +305,11 @@ static void import_run(const char *path)
     if (!worker) job_work(NULL);
     while (!job.done) {
         awake = 1;
-        gspWaitForVBlank(); // leaves the processor to the import
+        gspWaitForVBlank(); // leaves the processor to the work
         gspWaitForVBlank();
         if (!begin()) continue;
         int at = job.at, total = job.total;
-        label("Importing", TOP_W / 2, 70, 24, t.ink, true, TEXT_CENTER, 0);
+        label(job.export ? "Exporting" : "Importing", TOP_W / 2, 70, 24, t.ink, true, TEXT_CENTER, 0);
         label(job.stage, TOP_W / 2, 112, 16, t.faint, false, TEXT_CENTER, 0);
         panel(60, 146, 280, 12, t.line);
         if (total > 0 && at > 0) panel(60, 146, 4 + (int)(276LL * (at < total ? at : total) / total), 12, t.accent);
@@ -321,11 +320,41 @@ static void import_run(const char *path)
     if (worker) { threadJoin(worker, U64_MAX); threadFree(worker); }
     aptSetHomeAllowed(true);
     aptSetSleepAllowed(true);
-    char b[300];
+}
+static void import_run(const char *path)
+{
+    memset(&job, 0, sizeof job);
+    job.path = path;
+    job_run();
+    char b[300], more[60] = "";
     ImportResult *r = &job.result;
-    if (job.ok) snprintf(b, sizeof b, "%d new cards, %d notes updated, %d pictures and sounds.%s", r->cards, r->updated, r->media,
+    if (r->progress) snprintf(more, sizeof more, " Newer progress for %d cards.", r->progress);
+    if (job.ok) snprintf(b, sizeof b, "%d new cards, %d notes updated, %d pictures and sounds.%s%s", r->cards, r->updated, r->media, more,
         r->media ? " Keep the file on the SD card: the pictures and sounds are read from it." : "");
     message(job.ok ? "Imported" : "Could not import", job.ok ? b : r->message);
+}
+
+static void export_run(int64_t deck, const char *name) // deck 0: everything
+{
+    char path[420], clean[80], b[400];
+    size_t n = 0;
+    // As many whole letters as fit, without those a file name cannot have.
+    for (const char *p = name; *p; ) {
+        uint32_t code;
+        int size = utf8_get(p, strlen(p), &code);
+        if (n + size >= sizeof clean) break;
+        if (code < 32 || strchr("\\/:*?\"<>|.", (int)code)) clean[n++] = '_';
+        else { memcpy(clean + n, p, size); n += size; }
+        p += size;
+    }
+    clean[n] = 0;
+    mkdir(FOLDER "/to-anki", 0777);
+    snprintf(path, sizeof path, FOLDER "/to-anki/%s.apkg", clean);
+    memset(&job, 0, sizeof job);
+    job.path = path; job.deck = deck; job.export = true;
+    job_run();
+    if (job.ok) snprintf(b, sizeof b, "%d cards and %d answers are in 3ds/kioku/to-anki/%s.apkg. On the computer, open it with the Kioku add-on for Anki.", job.written.cards, job.written.answers, clean);
+    message(job.ok ? "Ready for Anki" : "Could not export", job.ok ? b : job.written.message);
 }
 
 typedef struct { char *path; const char *name; int size; } Found;
@@ -534,18 +563,25 @@ static void settings_screen(void)
 // ---- the list of decks ----
 static void deck_menu(const Deck *d)
 {
-    static const char *const OPTIONS[] = {"Rename", "Bring back hidden cards", "Delete this deck"};
+    static const char *const OPTIONS[] = {"Send progress to Anki", "Rename", "Bring back hidden cards", "Delete this deck"};
     char b[300];
-    switch (choose(d->leaf, OPTIONS, 3, 0)) {
-    case 0:
+    switch (choose(d->leaf, OPTIONS, 4, 0)) {
+    case 0: {
+        static const char *const WHAT[] = {"This deck", "All my decks"};
+        int what = choose("Send to Anki", WHAT, 2, 0);
+        if (what == 0) export_run(d->id, d->leaf);
+        if (what == 1) export_run(0, "All decks");
+        break;
+    }
+    case 1:
         snprintf(b, sizeof b, "%s", d->name);
         if (type_text("Deck name", b, sizeof b) && !deck_rename(d->id, b)) message("Not renamed", "Another deck has this name already, or the name cannot be used.");
         break;
-    case 1:
+    case 2:
         snprintf(b, sizeof b, "%d cards are back.", deck_unsuspend(d->id));
         message("Hidden cards", b);
         break;
-    case 2:
+    case 3:
         if (sure("Delete this deck, its cards and your progress?", "Yes, delete it")) deck_delete(d->id);
     }
 }

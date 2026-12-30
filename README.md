@@ -28,6 +28,20 @@ You need a 3DS, 2DS or New 3DS that can run homebrew ([guide](https://3ds.hacks.
 
 Text files work too (`.txt`, `.csv`): question, tab, answer, one card on each line.
 
+## Send your progress back to Anki
+
+*New in 0.2, which is not released yet: build it from the source for now.*
+
+1. On the console: **deck menu (X) → Send progress to Anki**. The file goes to `3ds/kioku/to-anki`.
+2. In Anki, once: install the add-on with **Tools → Add-ons → Install from file → `kioku.ankiaddon`**, then restart Anki.
+3. In Anki: **Tools → Import from Kioku (3DS)…** and choose the file. A backup is made first.
+
+The add-on is needed because Anki's own import ignores the progress of cards it already has. It adds your answers to the history, takes the new intervals, and brings over cards you wrote or changed on the console. A card you studied in Anki after the 3DS keeps Anki's progress. Opening the same file twice does nothing.
+
+To go on from Anki to the 3DS, export the deck again **with scheduling information** and import it: cards studied in Anki on a later day take the newer progress.
+
+Without the add-on, the file still works as a backup, and for new cards, in any version of Anki. Pictures and sounds are not in it.
+
 ## What it does
 
 - Imports `.apkg` and `.colpkg`, old and new format, with pictures, sounds and progress. No PC converter
@@ -38,7 +52,7 @@ Text files work too (`.txt`, `.csv`): question, tab, answer, one card on each li
 - Add and edit cards on the console with a touch keyboard: Arabic, Latin with accents, symbols
 - Statistics, dark theme, four text sizes
 
-Not there yet: AnkiWeb sync, exporting back to Anki, WebP and SVG pictures, AAC sounds, typeset formulas.
+Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas.
 
 Tested on a real Old 3DS: Arabic text, importing, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
 
@@ -62,6 +76,8 @@ The `3DS` key among the symbols opens the console's own keyboard, for other lang
 
 **Backup:** cards and progress are in `3ds/kioku/collection.db`.
 
+**Used Undo in version 0.1?** On a card you had learned already, it gave the card a wrong memory state. Version 0.2 repairs this from your answers when it starts.
+
 ## Building
 
 Needs Docker and Python 3.
@@ -69,14 +85,16 @@ Needs Docker and Python 3.
 ```sh
 ./build.sh      # build-3ds/kioku.3dsx
 ./build-cia.sh  # build-3ds/kioku.cia
+tools/addon.py  # build-3ds/kioku.ankiaddon
 tests/run.sh    # tests on the PC: pip install anki fsrs pillow
 ```
 
 | Folder | What it holds |
 | --- | --- |
-| `src/core` | Collection, scheduling, import, card templates and HTML. No 3DS code |
+| `src/core` | Collection, scheduling, import, export, card templates and HTML. No 3DS code |
 | `src/ui` | Screens, keyboard, text layout, pictures, sound, SD card storage |
-| `tests` | Real packages made by Anki's own library, scheduling compared with the reference FSRS library, damaged files |
+| `anki-addon` | The add-on for Anki on the computer |
+| `tests` | Real packages made by Anki's own library, progress sent to Anki and back in three time zones, scheduling compared with the reference FSRS library, damaged files |
 | `tools` | Makes the fonts and the icon |
 | `docs` | The website |
 

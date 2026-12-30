@@ -155,10 +155,11 @@ static void take_notetypes(sqlite3 *source, bool modern, Map *types)
 static bool take_notes(sqlite3 *source, Map *types, Map *notes)
 {
     int total = (int)one(source, "SELECT count(*) FROM notes"), done = 0;
-    sqlite3_stmt *s = ask(source, "SELECT id, guid, mid, tags, flds FROM notes ORDER BY id");
+    sqlite3_stmt *s = ask(source, "SELECT id, guid, mid, tags, flds, mod FROM notes ORDER BY id");
     sqlite3_stmt *find = query("SELECT id FROM notes WHERE guid=?", "");
     sqlite3_stmt *add = query("INSERT INTO notes(guid,notetype,tags,fields) VALUES(?,?,?,?)", "");
-    sqlite3_stmt *change = query("UPDATE notes SET notetype=?2,tags=?3,fields=?4 WHERE id=?1", "");
+    // A note that was changed on the console after that stays as it is.
+    sqlite3_stmt *change = query("UPDATE notes SET notetype=?2,tags=?3,fields=?4,changed=0 WHERE id=?1 AND changed<=?5", "");
     bool ok = s && find && add && change;
     while (ok && sqlite3_step(s) == SQLITE_ROW) {
         if (show && done % 100 == 0) show("Notes", done, total);
@@ -176,6 +177,7 @@ static bool take_notes(sqlite3 *source, Map *types, Map *notes)
         sqlite3_bind_int64(w, 2, type->to);
         sqlite3_bind_text(w, 3, text_at(s, 3), -1, SQLITE_STATIC);
         sqlite3_bind_text(w, 4, text_at(s, 4), -1, SQLITE_STATIC);
+        if (old) sqlite3_bind_int64(w, 5, sqlite3_column_int64(s, 5));
         ok = sqlite3_step(w) == SQLITE_DONE;
         sqlite3_reset(w);
         if (!old) id = sqlite3_last_insert_rowid(db);
@@ -190,13 +192,14 @@ static bool take_cards(sqlite3 *source, Map *decks, Map *notes, int64_t now)
 {
     int total = (int)one(source, "SELECT count(*) FROM cards"), done = 0;
     int64_t base = number("SELECT coalesce(max(due),0) FROM cards WHERE state=0", "") + 1, first = one(source, "SELECT coalesce(min(due),0) FROM cards WHERE type=0");
-    int64_t today = day_of(now), then = (now - one(source, "SELECT crt FROM col")) / DAY; // today in the days of that collection
+    // Its calendar starts at 4 in the morning somewhere on earth, given in universal time: the nearest day is the one meant.
+    int64_t start = day_of(one(source, "SELECT crt FROM col") + DAY / 2);
     sqlite3_stmt *s = ask(source, "SELECT nid, CASE WHEN odid<>0 THEN odid ELSE did END, ord, type, queue, CASE WHEN odid<>0 AND odue<>0 THEN odue ELSE due END, ivl, factor, reps, lapses,"
         " CASE WHEN json_valid(data) THEN json_extract(data,'$.s') END, CASE WHEN json_valid(data) THEN json_extract(data,'$.d') END FROM cards ORDER BY id");
-    // A card that is already here keeps its progress, unless it has none.
+    // A card that is already here keeps its progress, unless it has none or was studied elsewhere on a later day.
     sqlite3_stmt *add = query("INSERT INTO cards(note,deck,ord,state,due,last,stability,difficulty,reps,lapses,suspended) VALUES(?,?,?,?,?,?,?,?,?,?,?)"
         " ON CONFLICT(note,ord) DO UPDATE SET state=excluded.state,due=excluded.due,last=excluded.last,stability=excluded.stability,"
-        " difficulty=excluded.difficulty,reps=excluded.reps,lapses=excluded.lapses,suspended=excluded.suspended WHERE cards.reps=0 AND excluded.reps>0", "");
+        " difficulty=excluded.difficulty,reps=excluded.reps,lapses=excluded.lapses,suspended=excluded.suspended WHERE excluded.reps>cards.reps AND (cards.reps=0 OR excluded.last>cards.last)", "");
     bool ok = s && add;
     while (ok && sqlite3_step(s) == SQLITE_ROW) {
         if (show && done % 100 == 0) show("Cards", done, total);
@@ -208,7 +211,7 @@ static bool take_cards(sqlite3 *source, Map *decks, Map *notes, int64_t now)
         int64_t due = sqlite3_column_int64(s, 5), last = 0;
         if (type == NEW) { due = base + due - first; stability = difficulty = 0; }
         else {
-            if (type == REVIEW) { due = day_start(today + due - then); last = due - (int64_t)(interval > 0 ? interval : 1) * DAY; }
+            if (type == REVIEW) { due = day_start(start + due); last = due - (int64_t)(interval > 0 ? interval : 1) * DAY; }
             else { due = now; last = now - DAY; }
             if (last > now) last = now;
             if (stability <= 0 && type != LEARNING) { stability = interval > 0 ? interval : 1; difficulty = sm2_difficulty(stability, ease > 1.2 ? ease : 2.5); }
@@ -219,6 +222,7 @@ static bool take_cards(sqlite3 *source, Map *decks, Map *notes, int64_t now)
         sqlite3_bind_double(add, 8, difficulty);
         ok = sqlite3_step(add) == SQLITE_DONE;
         if (!note->extra) result->cards++;
+        else if (ok && sqlite3_changes(db)) { if (number("SELECT reps FROM cards WHERE note=? AND ord=?", "ii", v[0], v[2])) result->progress++; else result->cards++; }
         sqlite3_reset(add);
     }
     sqlite3_finalize(s); sqlite3_finalize(add);

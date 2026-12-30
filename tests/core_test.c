@@ -103,6 +103,23 @@ int main(int argc, char **argv)
         deck_delete(demo); n = decks_load(&d, now); CHECK(n == 1); decks_free(d, n); CHECK(!number("SELECT count(*) FROM notes", "") && !number("SELECT count(*) FROM cards", "") && !number("SELECT count(*) FROM answers", ""));
         study_end(&s); store_close();
     }
+    // Undo gives back a learned card exactly as it was, and an answer list of version 0.1 is repaired.
+    open_new("u.db"); { int64_t d = deck_make("U"), n0 = note_add(d, "a", "b", false); (void)n0; Schedule sch = {.9, {60, 600}, 600, 36500, true}; Card c, o[4], back; Study s = {0}; int64_t clock = now;
+        for (int i = 0; i < 6; i++) { study_begin(&s, d, clock); CHECK(study_next(&s, clock, &c)); schedule(&sch, &c, clock, o);
+            CHECK(study_answer(&s, &c, &o[i == 3 ? AGAIN - 1 : EASY - 1], i == 3 ? AGAIN : EASY, clock, 3)); CHECK(study_undo(&s) == c.id); CHECK(card_load(c.id, &back)); CHECK(!memcmp(&back, &c, sizeof c));
+            study_begin(&s, d, clock); CHECK(study_answer(&s, &c, &o[i == 3 ? AGAIN - 1 : EASY - 1], i == 3 ? AGAIN : EASY, clock, 3)); card_load(c.id, &back); clock = back.due + 60; }
+        study_end(&s); card_load(c.id, &back); CHECK(back.lapses == 1);
+        run("CREATE TEMP TABLE good AS SELECT * FROM answers"); sqlite3_stmt *q = query("SELECT id,last,difficulty FROM answers", "");
+        while (sqlite3_step(q) == SQLITE_ROW) { int64_t bits; double x = sqlite3_column_double(q, 2); memcpy(&bits, &x, 8); finish(query("UPDATE answers SET last=0,difficulty=?,lapses=NULL WHERE id=?", "ii", bits, sqlite3_column_int64(q, 0))); }
+        sqlite3_finalize(q); int64_t bits; memcpy(&bits, &back.difficulty, 8); finish(query("UPDATE cards SET last=0,difficulty=?", "i", bits));
+        run("CREATE TABLE keep AS SELECT * FROM good"); store_close(); char p[600]; snprintf(p, sizeof p, "%s/u.db", work); CHECK(store_open(p));
+        CHECK(number("SELECT count(*) FROM answers a JOIN keep k USING(id) WHERE a.last=k.last AND abs(a.difficulty-k.difficulty)<1e-9 AND a.lapses=k.lapses AND a.stability=k.stability", "") == 6);
+        CHECK(card_load(c.id, &c)); CHECK(c.last == number("SELECT max(time) FROM answers", "") && fabs(c.difficulty - back.difficulty) < 1e-9);
+        // The same for a card whose first answers were given elsewhere.
+        run("DELETE FROM answers WHERE id=(SELECT min(id) FROM answers); UPDATE answers SET last=0,lapses=NULL");
+        store_close(); CHECK(store_open(p));
+        CHECK(number("SELECT count(*) FROM answers a JOIN keep k USING(id) WHERE a.last=k.last AND a.lapses=k.lapses", "") == 4); // the first one can only be guessed
+        CHECK(!finish(query("UPDATE cards SET due=? WHERE id=?", "i", now))); store_close(); }
     open_new("p.db"); FILE *crt = fopen("/dev/null", "r"); fclose(crt);
     now = atoll(argv[3]); CHECK(take("progress.apkg")); CHECK(number("SELECT count(*) FROM cards WHERE state=2", "") == 4 && number("SELECT count(*) FROM cards WHERE state=1", "") == 4);
     CHECK(number("SELECT count(*) FROM cards WHERE state=2 AND stability BETWEEN 3 AND 5 AND due>? AND due<=?", "ii", now + 2 * DAY, now + 6 * DAY) == 4); store_close();

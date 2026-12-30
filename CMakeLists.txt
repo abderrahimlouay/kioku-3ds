@@ -25,5 +25,5 @@ target_link_options(kioku PRIVATE -Wl,--gc-sections)
 target_link_libraries(kioku PRIVATE sqlite harfbuzz freetype fribidi turbojpeg opusfile opus ogg png16 bz2 zstd z citro2d citro3d ctru m)
 
 dkp_add_asset_target(romfs ${CMAKE_CURRENT_SOURCE_DIR}/romfs)
-ctr_generate_smdh(kioku.smdh NAME "Kioku" DESCRIPTION "Flashcards that open Anki decks" AUTHOR "abderrahimlouay" VERSION "0.1" ICON ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png)
+ctr_generate_smdh(kioku.smdh NAME "Kioku" DESCRIPTION "Flashcards that open Anki decks" AUTHOR "abderrahimlouay" VERSION "0.2" ICON ${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png)
 ctr_create_3dsx(kioku SMDH kioku.smdh ROMFS romfs)

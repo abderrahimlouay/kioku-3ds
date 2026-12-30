@@ -85,11 +85,16 @@ int64_t study_undo(Study *study); // the card that is back, or 0
 void study_drop(Study *study, int64_t now);
 
 // ---- import ----
-typedef struct { char message[200]; int notes, updated, cards, media, skipped; } ImportResult;
+typedef struct { char message[200]; int notes, updated, cards, media, skipped, progress; } ImportResult; // progress: cards studied elsewhere since
 typedef void (*Progress)(const char *stage, int done, int total);
 // Progress of the cards themselves is taken over only when the package has it.
 bool import_file(const char *path, const char *temporary, int64_t now, ImportResult *result, Progress progress);
 void *media_read(const char *name, size_t *size); // malloc'ed, NULL when missing
+
+// ---- export ----
+typedef struct { char message[200]; int cards, answers; } ExportResult;
+// Writes a deck with those below it, or everything (deck 0), as an .apkg file.
+bool export_file(const char *path, const char *temporary, int64_t deck, int64_t now, ExportResult *result, Progress progress);
 
 // ---- zip ----
 typedef struct { int number; uint32_t at, packed, size; uint16_t method; char name[24]; } ZipEntry;

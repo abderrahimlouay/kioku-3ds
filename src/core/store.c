@@ -38,6 +38,12 @@ static sqlite3_stmt *prepare(const char *sql, const char *types, va_list v)
 {
     sqlite3_stmt *s = NULL;
     if (sqlite3_prepare_v2(db, sql, -1, &s, NULL) != SQLITE_OK) { failed(); return NULL; }
+    // Values that do not match their description would be stored wrongly without a word.
+    if (*types && sqlite3_bind_parameter_count(s) != (int)strlen(types)) {
+        snprintf(error, sizeof error, "wrong number of values: %s", sql);
+        sqlite3_finalize(s);
+        return NULL;
+    }
     for (int i = 0; types[i]; i++) {
         if (types[i] == 'i') sqlite3_bind_int64(s, i + 1, va_arg(v, int64_t));
         else if (types[i] == 'd') sqlite3_bind_double(s, i + 1, va_arg(v, double));
@@ -84,12 +90,61 @@ static struct { const char *name; int *value; } saved[] = {
     {"new_per_day", &settings.new_per_day}, {"reviews_per_day", &settings.reviews_per_day}, {"retention", &settings.retention},
     {"text_size", &settings.text_size}, {"dark", &settings.dark}, {"autoplay", &settings.autoplay}};
 
+// Version 0.1 on the console stored the last numbers of an answer wrongly: "last" became 0, "difficulty" holds the bits of the
+// real number read as a whole number, and "lapses" is missing. Undo then gave those to the card.
+static double unmixed(double d)
+{
+    for (int i = 0; i < 9 && d > 1e15; i++) { int64_t bits = (int64_t)d; memcpy(&d, &bits, sizeof d); }
+    return d;
+}
+static bool repair(void)
+{
+    if (!number("SELECT EXISTS(SELECT 1 FROM answers WHERE lapses IS NULL)", "")) return true;
+    // What can be read from the rows themselves. A card was last seen at the answer before this one.
+    bool ok = run("UPDATE answers SET last=coalesce((SELECT max(time) FROM answers b WHERE b.card=answers.card AND b.id<answers.id),"
+        " CASE state WHEN 0 THEN 0 ELSE min(time,due-86400*max(1,CAST(stability AS INT))) END) WHERE lapses IS NULL;"
+        "UPDATE cards SET last=coalesce((SELECT max(time) FROM answers WHERE card=cards.id),due-86400*max(1,CAST(stability AS INT))) WHERE state<>0 AND last<=0;"
+        "UPDATE answers SET lapses=max(0,(SELECT lapses FROM cards WHERE id=answers.card)-(SELECT count(*) FROM answers b WHERE b.card=answers.card AND b.id>=answers.id AND b.state=2 AND b.rating=1)) WHERE lapses IS NULL;"
+        "UPDATE answers SET lapses=0 WHERE lapses IS NULL");
+    static const char *const TABLES[][2] = {{"SELECT id,difficulty FROM answers WHERE difficulty>1e15", "UPDATE answers SET difficulty=?2 WHERE id=?1"},
+        {"SELECT id,difficulty FROM cards WHERE difficulty>1e15", "UPDATE cards SET difficulty=?2 WHERE id=?1"}};
+    for (int i = 0; ok && i < 2; i++) {
+        sqlite3_stmt *s = query(TABLES[i][0], "");
+        while (ok && s && sqlite3_step(s) == SQLITE_ROW) ok = finish(query(TABLES[i][1], "id", sqlite3_column_int64(s, 0), unmixed(sqlite3_column_double(s, 1))));
+        sqlite3_finalize(s);
+    }
+    // A card with all its answers here: go through them again, which also mends what an undo did to it.
+    sqlite3_stmt *cards = query("SELECT id FROM cards c WHERE reps>0 AND reps=(SELECT count(*) FROM answers WHERE card=c.id) AND (SELECT state FROM answers WHERE card=c.id ORDER BY id LIMIT 1)=0", "");
+    while (ok && cards && sqlite3_step(cards) == SQLITE_ROW) {
+        Card c, next[4];
+        Schedule o = {settings.retention / 100.0, {60, 600}, 600, 36500, true};
+        if (!(ok = card_load(sqlite3_column_int64(cards, 0), &c))) break;
+        c.state = NEW; c.step = c.reps = c.lapses = 0; c.last = 0; c.stability = c.difficulty = 0;
+        sqlite3_stmt *s = query("SELECT id,rating,time,state,step,due FROM answers WHERE card=? ORDER BY id", "i", c.id);
+        while (ok && s && sqlite3_step(s) == SQLITE_ROW) {
+            int rating = sqlite3_column_int(s, 1);
+            c.state = sqlite3_column_int(s, 3); c.step = sqlite3_column_int(s, 4); c.due = sqlite3_column_int64(s, 5);
+            ok = rating >= AGAIN && rating <= EASY && finish(query("UPDATE answers SET last=?,stability=?,difficulty=?,reps=?,lapses=? WHERE id=?", "iddiii",
+                c.last, c.stability, c.difficulty, (int64_t)c.reps, (int64_t)c.lapses, sqlite3_column_int64(s, 0)));
+            if (ok) { schedule(&o, &c, sqlite3_column_int64(s, 2), next); c = next[rating - 1]; }
+        }
+        sqlite3_finalize(s);
+        // When it comes back stays as they saw it on the button.
+        ok = ok && finish(query("UPDATE cards SET last=?,stability=?,difficulty=?,lapses=? WHERE id=?", "iddii", c.last, c.stability, c.difficulty, (int64_t)c.lapses, c.id));
+    }
+    sqlite3_finalize(cards);
+    return ok;
+}
+
 bool store_open(const char *path)
 {
     if (sqlite3_open(path, &db) != SQLITE_OK) return failed();
     // One program, one card: no need to lock, and the journal file stays instead of being made for each answer.
     if (!run("PRAGMA locking_mode=EXCLUSIVE; PRAGMA journal_mode=PERSIST; PRAGMA synchronous=NORMAL; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-3000;")
-        || !run("BEGIN") || !run(SCHEMA) || !run("COMMIT")) return false;
+        || !run("BEGIN") || !run(SCHEMA)
+        // Since 0.2: when a note was written or changed on the console, 0 when it is as it was imported.
+        || (!number("SELECT count(*) FROM pragma_table_info('notes') WHERE name='changed'", "") && !run("ALTER TABLE notes ADD COLUMN changed INT NOT NULL DEFAULT 0"))
+        || !repair() || !run("COMMIT")) return false;
     for (size_t i = 0; i < sizeof saved / sizeof *saved; i++)
         *saved[i].value = (int)number("SELECT coalesce((SELECT value FROM settings WHERE name=?1),?2)", "si", saved[i].name, (int64_t)*saved[i].value);
     return true;
@@ -264,7 +319,7 @@ bool card_load(int64_t id, Card *c)
 int64_t note_add(int64_t deck, const char *front, const char *back, bool reversed)
 {
     run("BEGIN");
-    bool ok = finish(query("INSERT INTO notes(guid,notetype,tags,fields) VALUES(lower(hex(randomblob(8))),?,'',?||char(31)||?)", "iss", (int64_t)(reversed ? 2 : 1), front, back));
+    bool ok = finish(query("INSERT INTO notes(guid,notetype,tags,fields,changed) VALUES(lower(hex(randomblob(8))),?,'',?||char(31)||?,unixepoch())", "iss", (int64_t)(reversed ? 2 : 1), front, back));
     int64_t note = sqlite3_last_insert_rowid(db);
     for (int ord = 0; ok && ord <= reversed; ord++)
         ok = finish(query("INSERT INTO cards(note,deck,ord,due) VALUES(?,?,?,(SELECT coalesce(max(due),0)+1 FROM cards WHERE deck=?2 AND suspended=0 AND state=0))", "iii", note, deck, (int64_t)ord));
@@ -318,7 +373,7 @@ void note_set_field(int64_t note, int index, const char *text)
         if (i) str_putc(&s, 31);
         str_puts(&s, i == index ? text : values[i]);
     }
-    if (count) finish(query("UPDATE notes SET fields=? WHERE id=?", "si", s.p ? s.p : "", note));
+    if (count) finish(query("UPDATE notes SET fields=?,changed=unixepoch() WHERE id=?", "si", s.p ? s.p : "", note));
     str_free(&s);
     fields_free(names, values, count);
 }
@@ -441,7 +496,7 @@ bool study_answer(Study *t, const Card *b, const Card *a, int rating, int64_t no
 {
     if (!run("BEGIN")) return false;
     bool ok = finish(query("INSERT INTO answers(card,day,time,rating,seconds,state,step,due,last,stability,difficulty,reps,lapses) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        "iiiiiiiiddii", b->id, day_of(now), now, (int64_t)rating, (int64_t)seconds, (int64_t)b->state, (int64_t)b->step, b->due, b->last, b->stability, b->difficulty, (int64_t)b->reps, (int64_t)b->lapses));
+        "iiiiiiiiiddii", b->id, day_of(now), now, (int64_t)rating, (int64_t)seconds, (int64_t)b->state, (int64_t)b->step, b->due, b->last, b->stability, b->difficulty, (int64_t)b->reps, (int64_t)b->lapses));
     ok = ok && card_save(a);
     ok = ok && finish(query("UPDATE cards SET buried=? WHERE note=? AND id<>? AND state IN(0,2)", "iii", day_of(now), b->note, b->id));
     if (!ok || !run("COMMIT")) { sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL); return false; }
