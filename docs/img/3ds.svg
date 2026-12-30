@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 796">
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7fe6"/><stop offset="1" stop-color="#1d4fae"/></linearGradient><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b323d"/><stop offset="1" stop-color="#1b2028"/></linearGradient><radialGradient id="p" cx=".5" cy=".45" r=".6"><stop offset="0" stop-color="#6d7888"/><stop offset=".75" stop-color="#97a2b1"/><stop offset="1" stop-color="#5a6473"/></radialGradient><linearGradient id="k" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5361"/><stop offset="1" stop-color="#2c333e"/></linearGradient></defs>
+<rect x="2" y="2" width="696" height="386" rx="34" fill="url(#s)" />
+<rect x="12" y="11" width="676" height="368" rx="27" fill="url(#f)" />
+<rect x="132" y="48" width="436" height="274" rx="12" fill="#07090c" />
+<rect x="149" y="65" width="402" height="242" rx="2" fill="#000" />
+<circle cx="350" cy="32" r="5" fill="#07090c" />
+<circle cx="350" cy="32" r="2" fill="#3a4657" />
+<circle cx="57" cy="165" r="3.2" fill="#07090c" />
+<circle cx="57" cy="180" r="3.2" fill="#07090c" />
+<circle cx="57" cy="195" r="3.2" fill="#07090c" />
+<circle cx="57" cy="210" r="3.2" fill="#07090c" />
+<circle cx="72" cy="165" r="3.2" fill="#07090c" />
+<circle cx="72" cy="180" r="3.2" fill="#07090c" />
+<circle cx="72" cy="195" r="3.2" fill="#07090c" />
+<circle cx="72" cy="210" r="3.2" fill="#07090c" />
+<circle cx="87" cy="165" r="3.2" fill="#07090c" />
+<circle cx="87" cy="180" r="3.2" fill="#07090c" />
+<circle cx="87" cy="195" r="3.2" fill="#07090c" />
+<circle cx="87" cy="210" r="3.2" fill="#07090c" />
+<circle cx="613" cy="165" r="3.2" fill="#07090c" />
+<circle cx="613" cy="180" r="3.2" fill="#07090c" />
+<circle cx="613" cy="195" r="3.2" fill="#07090c" />
+<circle cx="613" cy="210" r="3.2" fill="#07090c" />
+<circle cx="628" cy="165" r="3.2" fill="#07090c" />
+<circle cx="628" cy="180" r="3.2" fill="#07090c" />
+<circle cx="628" cy="195" r="3.2" fill="#07090c" />
+<circle cx="628" cy="210" r="3.2" fill="#07090c" />
+<circle cx="643" cy="165" r="3.2" fill="#07090c" />
+<circle cx="643" cy="180" r="3.2" fill="#07090c" />
+<circle cx="643" cy="195" r="3.2" fill="#07090c" />
+<circle cx="643" cy="210" r="3.2" fill="#07090c" />
+<rect x="20" y="380" width="660" height="34" rx="8" fill="#163d88" />
+<rect x="118" y="378" width="464" height="38" rx="9" fill="#1b222c" />
+<rect x="118" y="382" width="464" height="4" rx="2" fill="#3a4453" />
+<rect x="20" y="380" width="88" height="34" rx="9" fill="url(#s)" />
+<rect x="592" y="380" width="88" height="34" rx="9" fill="url(#s)" />
+<rect x="2" y="406" width="696" height="388" rx="34" fill="url(#s)" />
+<rect x="12" y="415" width="676" height="370" rx="27" fill="url(#f)" />
+<rect x="175" y="432" width="350" height="268" rx="10" fill="#07090c" />
+<rect x="189" y="445" width="322" height="242" rx="2" fill="#000" />
+<circle cx="96" cy="512" r="47" fill="#12161c" />
+<circle cx="96" cy="512" r="39" fill="url(#p)" />
+<circle cx="96" cy="512" r="27" fill="#7e8998" />
+<path d="M84 598h24a4 4 0 0 1 4 4v20h20a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4h-20v20a4 4 0 0 1-4 4H84a4 4 0 0 1-4-4v-20H60a4 4 0 0 1-4-4v-24a4 4 0 0 1 4-4h20v-20a4 4 0 0 1 4-4z" fill="url(#k)" stroke="#12161c" stroke-width="3"/>
+<circle cx="96" cy="638" r="8" fill="#262c36" />
+<circle cx="604" cy="484" r="21" fill="#12161c" />
+<circle cx="604" cy="484" r="18.5" fill="url(#k)" />
+<text x="604" y="491" font-size="19" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">X</text>
+<circle cx="604" cy="562" r="21" fill="#12161c" />
+<circle cx="604" cy="562" r="18.5" fill="url(#k)" />
+<text x="604" y="569" font-size="19" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">B</text>
+<circle cx="565" cy="523" r="21" fill="#12161c" />
+<circle cx="565" cy="523" r="18.5" fill="url(#k)" />
+<text x="565" y="530" font-size="19" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">Y</text>
+<circle cx="643" cy="523" r="21" fill="#12161c" />
+<circle cx="643" cy="523" r="18.5" fill="url(#k)" />
+<text x="643" y="530" font-size="19" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">A</text>
+<rect x="189" y="712" width="322" height="36" rx="8" fill="#12161c" />
+<rect x="192" y="715" width="104" height="30" rx="6" fill="url(#k)" />
+<text x="244" y="735" font-size="13" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">SELECT</text>
+<rect x="298" y="715" width="104" height="30" rx="6" fill="url(#k)" />
+<text x="350" y="735" font-size="13" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">HOME</text>
+<rect x="404" y="715" width="104" height="30" rx="6" fill="url(#k)" />
+<text x="456" y="735" font-size="13" fill="#c9d2de" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="700">START</text>
+<circle cx="628" cy="735" r="17" fill="#12161c" />
+<circle cx="628" cy="735" r="14" fill="url(#k)" />
+<path d="M628 727v8M622.500 730a7.500 7.500 0 1 0 11 0" fill="none" stroke="#c9d2de" stroke-width="2" stroke-linecap="round"/>
+</svg>
