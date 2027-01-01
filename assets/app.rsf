@@ -5,7 +5,7 @@ BasicInfo:
   Logo: Homebrew
 
 RomFs:
-  RootPath: romfs
+  RootPath: build-3ds/romfs
 
 TitleInfo:
   Category: Application

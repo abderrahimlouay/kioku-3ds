@@ -19,6 +19,7 @@ void layout_draw(const Layout *layout, int x, int y, int top, int bottom, uint32
 // One line of interface text, cut with "..." when it is too long. Returns its width.
 int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int align, int max_width);
 
+int label_height(int px, bool bold);
 int label_width(const char *text, int px, bool bold);
 void label_middle(const char *text, int x, int y, int px, uint32_t color, bool bold); // around this point
 

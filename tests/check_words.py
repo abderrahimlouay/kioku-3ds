@@ -12,7 +12,7 @@ for t in table:
     if not all(t): wrong.append('empty: %s' % (t,))
     if '"%s"' % t[0] not in all_code: wrong.append('not used: ' + t[0])
 used = set(re.findall(r'\b_\(%s\)' % S, all_code)) | set(re.findall(r'\b(?:fail|show|progress)\(%s' % S, all_code))
-for block in re.findall(r'static const char \*const (?:OPTIONS|NAMES|ABOUT|TEXT|WAYS|MORE|WHAT|BAR)\[\] = \{(.*?)\};', all_code, re.S): used |= set(re.findall(S, block))
+for block in re.findall(r'(?:static )?const char \*const (?:OPTIONS|NAMES|ABOUT|TEXT|WAYS|MORE|WHAT|BAR|HINTS)\[\] = \{(.*?)\};', all_code, re.S): used |= set(re.findall(S, block))
 used |= {m for m in re.findall(r'result->message, "?%s' % S, all_code)} | set(re.findall(r'sizeof result->message, %s' % S, all_code)) - {'%s'}
 for k in sorted(used - set(keys) - {'', '%s'}): wrong.append('no translation: ' + k)
 print('%d texts in 3 languages, %d wrong' % (len(table), len(wrong))); print('\n'.join(wrong)); sys.exit(bool(wrong))

@@ -54,6 +54,7 @@ Without the add-on, the file still works as a backup, and for new cards, in any 
 - Add and edit cards on the console with a touch keyboard: Arabic, Latin with accents, symbols
 - Statistics, dark theme, four text sizes
 - Menus in English, French and Arabic (new in 0.2)
+- A new design for every screen; the answer buttons lie as A, B, X and Y do on the console (new in 0.2)
 - Decks in and progress out over Wi-Fi, through any browser (new in 0.2)
 
 Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas.
@@ -61,6 +62,8 @@ Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas
 Tested on a real Old 3DS: Arabic text, importing, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
 
 ## Buttons
+
+In the lists, the first touch chooses a deck or a file and the second one opens it.
 
 | Button | Deck list | Studying | Keyboard |
 | --- | --- | --- | --- |
@@ -93,13 +96,15 @@ tools/addon.py  # build-3ds/kioku.ankiaddon
 tests/run.sh    # tests on the PC: pip install anki fsrs pillow
 ```
 
+**A font of your own:** `OWN_FONT=folder ./build.sh` uses `regular.otf` and `bold.otf` from that folder before all other fonts. Check what the licence of the font allows. Such a build is for yourself: run `./build.sh` without it before a release.
+
 | Folder | What it holds |
 | --- | --- |
 | `src/core` | Collection, scheduling, import, export, card templates and HTML. No 3DS code |
 | `src/ui` | Screens, keyboard, text layout, pictures, sound, SD card storage |
 | `anki-addon` | The add-on for Anki on the computer |
 | `tests` | Real packages made by Anki's own library, progress sent to Anki and back in three time zones, scheduling compared with the reference FSRS library, damaged files |
-| `tools` | Makes the fonts and the icon |
+| `tools` | Makes the fonts and the icons |
 | `docs` | The website |
 
 ## Licence

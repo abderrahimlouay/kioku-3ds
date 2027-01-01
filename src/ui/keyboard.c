@@ -142,7 +142,7 @@ static void system_keyboard(Editor *e, const char *hint) // for Japanese and the
 static bool key(int x, int y, int w, int h, const char *text, int px, uint32_t color, uint32_t ink)
 {
     bool on = touching && inside(x, y, w, h, start_x, start_y);
-    panel(x, y, w, h, on ? t.accent : color);
+    panel(x, y, w, h, on ? t.pick : color);
     label_middle(text, x + w / 2, y + h / 2, px, on ? 0xFFFFFF : ink, false);
     return down & KEY_TOUCH && inside(x - 1, y - 1, w + 2, h + 2, start_x, start_y); // at once, not when the pen leaves
 }
@@ -185,7 +185,7 @@ bool type_text(const char *hint, char *text, size_t size)
             box(16 + cx, top + at + cy - scroll, 2, ch, t.accent);
             box(0, 0, TOP_W, 28, t.panel);
             box(0, 28, TOP_W, 1, t.line);
-            label(hint, 16, 5, 14, t.faint, true, TEXT_LEFT, TOP_W - 32);
+            start_words(hint, 16, 14, 14, t.faint, true, TOP_W - 32, TOP_W);
             lower();
             for (int r = 0; r < 5; r++) for (int c = 0; c < COLUMNS; c++) {
                 const char *k = KEYS[layer][r][c];
@@ -197,7 +197,7 @@ bool type_text(const char *hint, char *text, size_t size)
                 bool special = *k == *BACK || *k == *SHIFT || *k == *SYSTEM;
                 snprintf(shown, sizeof shown, "%s%s", is_mark(k) ? "ـ" : "", *k == *BACK ? "⌫" : *k == *SHIFT ? "⇧" : *k == *SYSTEM ? "3DS" : k);
                 bool on = *k == *SHIFT && layer == CAPITAL_KEYS;
-                if (key(x, ROW(r), w, KEY_H - 1, shown, *k == *SYSTEM ? 14 : is_mark(k) ? 26 : 18, on ? t.accent : special ? t.line : t.panel, on ? 0xFFFFFF : t.ink)) typed = k;
+                if (key(x, ROW(r), w, KEY_H - 1, shown, *k == *SYSTEM ? 14 : is_mark(k) ? 26 : 18, on ? t.pick : special ? t.line : t.panel, on ? 0xFFFFFF : t.ink)) typed = k;
             }
             int y5 = ROW(5);
             const int H = SCREEN_H - 2 - y5;

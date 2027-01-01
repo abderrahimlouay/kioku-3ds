@@ -12,8 +12,8 @@
 #include "hb-ot.h"
 #include "ui.h"
 
-enum { LATIN, LATIN_BOLD, ARABIC, HEBREW, THAI, DEVANAGARI, SYMBOLS, CJK, FACES };
-static const char *const FILES[FACES] = {"latin.ttf", "latin-bold.ttf", "arabic.ttf", "hebrew.ttf", "thai.ttf", "devanagari.ttf", "symbols.ttf", "cjk.otf"};
+enum { LATIN, LATIN_BOLD, ARABIC, HEBREW, THAI, DEVANAGARI, SYMBOLS, CJK, OWN, OWN_BOLD, FACES }; // OWN: a font the builder added, before all others
+static const char *const FILES[FACES] = {"latin.ttf", "latin-bold.ttf", "arabic.ttf", "hebrew.ttf", "thai.ttf", "devanagari.ttf", "symbols.ttf", "cjk.otf", "own.bin", "own-bold.bin"};
 static FT_Library library;
 static FT_Face faces[FACES];
 static hb_font_t *shapers[FACES];
@@ -42,6 +42,7 @@ bool text_start(void)
         snprintf(path, sizeof path, "romfs:/fonts/%s", FILES[i]);
         if (i == CJK) { if (FT_New_Face(library, path, 0, &faces[i])) return false; continue; } // large: read as needed
         FILE *f = fopen(path, "rb");
+        if (!f && i >= OWN) continue;
         if (!f) return false;
         fseek(f, 0, SEEK_END);
         long n = ftell(f);
@@ -49,6 +50,11 @@ bool text_start(void)
         files[i] = malloc(n);
         if (!files[i] || fread(files[i], 1, n, f) != (size_t)n) { fclose(f); return false; }
         fclose(f);
+        if (i >= OWN) { // packed by tools/own_font.py
+            uint32_t state = 0x6B696F6B;
+            uint8_t *p = files[i];
+            for (long k = 0; k < n; k++) { state ^= state << 13; state ^= state >> 17; state ^= state << 5; p[k] ^= state >> 11; }
+        }
         if (FT_New_Memory_Face(library, files[i], n, 0, &faces[i])) return false;
         hb_blob_t *blob = hb_blob_create(files[i], n, HB_MEMORY_MODE_READONLY, NULL, NULL);
         hb_face_t *face = hb_face_create(blob, 0);
@@ -134,7 +140,8 @@ static void draw_glyph(int face, uint32_t glyph, int px, int look, int x, int y,
 // ---- shaping ----
 static int face_for(uint32_t c, int before, bool bold)
 {
-    int latin = bold ? LATIN_BOLD : LATIN;
+    int latin = bold ? LATIN_BOLD : LATIN, own = bold ? OWN_BOLD : OWN;
+    if (faces[own] && c != 0xFFFD && FT_Get_Char_Index(faces[own], c)) return own;
     if (c >= 0x2E80 && FT_Get_Char_Index(faces[CJK], c)) return CJK;
     // Marks and invisible characters stay with the letter they follow.
     if (before >= 0 && ((c >= 0x300 && c < 0x370) || (c >= 0x200B && c <= 0x200F) || c == 0x25CC) && before != CJK && FT_Get_Char_Index(faces[before], c)) return before;
@@ -159,7 +166,7 @@ static bool grow(void **p, int *cap, int need, size_t size)
 
 static int shape(Glyphs *out, const uint32_t *text, int count, int face, int px, int look, bool rtl)
 {
-    if (face == LATIN_BOLD) look &= ~LOOK_BOLD;
+    if (face == LATIN_BOLD || face == OWN_BOLD) look &= ~LOOK_BOLD;
     if (face == CJK) {
         int x = 0;
         FT_Face f = faces[CJK];
@@ -479,6 +486,7 @@ int label(const char *text, int x, int y, int px, uint32_t color, bool bold, int
     layout_draw(&k->layout, left - (4000 - w) / 2, y, -100, 1000, color, false);
     return w;
 }
+int label_height(int px, bool bold) { return keep("A", px, bold, 0)->layout.height; }
 int label_width(const char *text, int px, bool bold) { return keep(text, px, bold, 0)->layout.width; }
 void label_middle(const char *text, int x, int y, int px, uint32_t color, bool bold)
 {

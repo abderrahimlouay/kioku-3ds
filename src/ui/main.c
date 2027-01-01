@@ -17,26 +17,29 @@ u32 __ctru_linear_heap_size = 14 * 1024 * 1024; // the rest is ordinary memory, 
 // ---- questions to the user ----
 static void message(const char *title, const char *text)
 {
-    Run runs[9];
+    Run runs[17];
     char lines[700], *line = lines;
-    Page page = {runs, 0, 9};
+    Page page = {runs, 0, 17};
     snprintf(lines, sizeof lines, "%s", text);
-    while (line && page.count < 9) { // each line has a direction of its own
+    while (line && page.count < 17) { // each line has a direction of its own
         char *next = strchr(line, '\n');
         if (next) *next++ = 0;
         if (page.count) runs[page.count++] = (Run){.kind = RUN_BREAK, .align = ALIGN_CENTER, .size = 1, .color = NO_COLOR, .text = ""};
         runs[page.count++] = (Run){.kind = RUN_TEXT, .align = ALIGN_CENTER, .size = 1, .color = NO_COLOR, .text = line};
         line = next;
     }
-    Layout l = layout_make(&page, TOP_W - 40, 16, 10);
+    Layout l = layout_make(&page, TOP_W - 64, 16, 10);
+    if (l.height > 160) { layout_free(&l); l = layout_make(&page, TOP_W - 64, 13, 10); }
+    int h = l.height + 24 < 110 ? 110 : l.height + 24 > 176 ? 176 : l.height + 24;
     awake = 3;
     while (tick()) {
         bool done = down & (KEY_A | KEY_B | KEY_START);
         if (begin()) {
-            label(title, TOP_W / 2, 50, 20, t.ink, true, TEXT_CENTER, TOP_W - 20);
-            layout_draw(&l, 20, 88, 0, SCREEN_H, t.ink, settings.dark);
+            ground(title);
+            stack(20, 56, TOP_W - 40, h);
+            layout_draw(&l, 32, 56 + (h - l.height) / 2, 0, SCREEN_H, t.ink, settings.dark);
             lower();
-            done |= button(60, 90, 200, 56, "OK (A)", NULL, t.accent, 0xFFFFFF);
+            done |= big_button(40, 84, 240, 64, 'A', "OK", true);
             end();
         }
         if (done) break;
@@ -48,28 +51,31 @@ static void message(const char *title, const char *text)
 static int choose(const char *title, const char *const *options, int count, int at) // -1 when they go back
 {
     int scroll = 0, picked = -2;
-    const int H = 34, Y = 36, ROWS = 5;
+    const int H = 40, Y = 40, ROOM = 200;
+    scroll = list_show(0, at, H, ROOM);
     awake = 3;
     while (picked == -2 && tick()) {
-        if (down & KEY_DOWN) at = (at + 1) % count;
-        if (down & KEY_UP) at = (at + count - 1) % count;
+        if (down & (KEY_DOWN | KEY_UP)) { at = (at + (down & KEY_DOWN ? 1 : count - 1)) % count; scroll = list_show(scroll, at, H, ROOM); }
+        scroll = list_drag(scroll, count, H, Y, ROOM);
         if (down & KEY_A) picked = at;
         if (down & KEY_B) picked = -1;
-        if (at < scroll) scroll = at;
-        if (at >= scroll + ROWS) scroll = at - ROWS + 1;
         if (begin()) {
-            label(title, TOP_W / 2, 100, 20, t.ink, true, TEXT_CENTER, TOP_W - 20);
+            const char *const HINTS[] = {_("Choose"), _("Back")};
+            ground("Kioku");
+            stack(20, 56, TOP_W - 40, 132);
+            words(title, TOP_W / 2, 122, 20, t.ink, true, TEXT_CENTER, TOP_W - 70);
+            hints(HINTS, "AB", TOP_W - 20);
             lower();
-            bool right = settings.language == IN_ARABIC; // the page is turned around
-            label(title, right ? LOW_W - 12 : 12, 9, 14, t.faint, true, right ? TEXT_RIGHT : TEXT_LEFT, 200);
-            if (quiet_button(right ? 8 : LOW_W - 78, 5, 70, 26, _("Back (B)"))) picked = -1;
-            for (int i = scroll; i < count && i < scroll + ROWS; i++) {
-                int y = Y + (i - scroll) * (H + 4);
+            for (int i = 0; i < count; i++) {
+                int y = Y + i * H - scroll;
+                if (y + H <= Y || y >= SCREEN_H) continue;
                 bool on = i == at;
-                panel(8, y, LOW_W - 16, H, on ? t.accent : t.panel);
-                label(options[i], right ? LOW_W - 20 : 20, y + 7, 15, on ? 0xFFFFFF : t.ink, false, right ? TEXT_RIGHT : TEXT_LEFT, LOW_W - 40);
-                if (hit(8, y, LOW_W - 16, H)) picked = i;
+                if (on) box(0, y, LOW_W, H, t.pick); else box(0, y + H - 1, LOW_W, 1, t.line);
+                start_words(options[i], 16, y + H / 2, 15, on ? 0xFFFFFF : t.ink, on, LOW_W - 32, LOW_W);
+                if (list_hit(y, H, Y, ROOM)) picked = i;
             }
+            list_bar(scroll, count, H, Y, ROOM);
+            if (header(title)) picked = -1;
             end();
         }
     }
@@ -97,6 +103,7 @@ static void to_html(const char *text, Str *out)
 
 // ---- studying ----
 static const int SIZES[] = {16, 20, 25, 32};
+enum { CARD_X = 24, CARD_Y = 15, CARD_W = 352, CARD_H = 213, CARD_ROOM = CARD_H - 16 }; // the card that is studied
 typedef struct { Card card, next[4]; CardText text; Layout layout; bool shown, open; int scroll; int64_t since; char *sounds[8]; int sound_count; char wait[4][16]; } Face;
 
 static void face_side(Face *f, bool answer)
@@ -107,12 +114,12 @@ static void face_side(Face *f, bool answer)
     for (int i = 0; i < f->sound_count; i++) free(f->sounds[i]);
     f->sound_count = 0;
     html_parse(answer ? f->text.answer : f->text.question, f->text.css, &page);
-    f->layout = layout_make(&page, TOP_W - 28, SIZES[settings.text_size], 190);
+    f->layout = layout_make(&page, CARD_W, SIZES[settings.text_size], 184);
     for (int i = 0; i < page.count; i++) if (page.runs[i].kind == RUN_SOUND && f->sound_count < 8) f->sounds[f->sound_count++] = strdup(page.runs[i].text);
     page_free(&page);
     f->shown = answer;
     f->scroll = 0;
-    int most = f->layout.height - (SCREEN_H - 20);
+    int most = f->layout.height - CARD_ROOM;
     if (answer && most > 0 && f->layout.answer > 0) f->scroll = f->layout.answer < most ? f->layout.answer : most;
     if (settings.autoplay) audio_play(f->sounds, f->sound_count); else audio_silence();
     awake = 3;
@@ -171,27 +178,81 @@ static void edit_note(int64_t note)
     fields_free(names, values, count);
 }
 
+static void study_card(int part, int whole) // the card, the one under it, and how far they have come
+{
+    box(0, 0, TOP_W, 5, t.line);
+    if (whole > 0) { int w = TOP_W * part / whole; box(turned() ? TOP_W - w : 0, 0, w, 5, t.accent); }
+    rounded(20, 207, TOP_W - 40, 28, t.line);
+    rounded(12, CARD_Y, TOP_W - 24, CARD_H, t.panel);
+}
+static void clip(int top, int bottom) // of the upper screen, which lies on its side in memory
+{
+    C2D_Flush();
+    if (bottom > top) C3D_SetScissor(GPU_SCISSOR_NORMAL, SCREEN_H - bottom, 0, SCREEN_H - top, TOP_W);
+    else C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
+}
 static void draw_face(const Face *f)
 {
-    int h = f->layout.height, room = SCREEN_H - 20, y = h < room ? (SCREEN_H - h) / 2 : 10 - f->scroll;
-    layout_draw(&f->layout, 14, y, 0, SCREEN_H, t.ink, settings.dark);
+    int h = f->layout.height, room = CARD_ROOM, top = CARD_Y + 8, y = h < room ? top + (room - h) / 2 : top - f->scroll;
+    if (h > room) clip(CARD_Y + 2, CARD_Y + CARD_H - 2);
+    layout_draw(&f->layout, CARD_X, y, 0, SCREEN_H, t.ink, settings.dark);
     if (h > room) {
-        int bar = SCREEN_H * room / h;
+        clip(0, 0);
+        int bar = room * room / h;
         if (bar < 16) bar = 16;
-        box(TOP_W - 5, 0, 3, SCREEN_H, t.line);
-        box(TOP_W - 5, (SCREEN_H - bar) * f->scroll / (h - room), 3, bar, t.faint);
+        box(TOP_W - 18, top + (room - bar) * f->scroll / (h - room), 3, bar, t.faint);
     }
 }
 
-static void counts(int x, int y, int px, int fresh, int learning, int due)
+static void counts(int fresh, int learning, int due)
 {
     char b[16];
-    int numbers[] = {due, learning, fresh};
-    uint32_t colors[] = {t.good, t.again, t.accent};
+    int numbers[] = {fresh, learning, due}, x = 10;
+    uint32_t colors[] = {t.accent, t.again_ink, t.good_ink};
     for (int i = 0; i < 3; i++) {
         snprintf(b, sizeof b, "%d", numbers[i]);
-        label(b, x, y, px, numbers[i] ? colors[i] : t.line, true, TEXT_RIGHT, 0);
-        x -= px * 11 / 5;
+        end_words(b, x, 22, 16, numbers[i] ? colors[i] : t.faint, true, 0, LOW_W);
+        x += label_width(b, 16, true) + 12;
+    }
+}
+static bool tool(int place, int which, bool on)
+{
+    int x = from_start(6 + place * 40, 36, LOW_W);
+    rounded(x, 6, 36, 32, pressed(x, 6, 36, 32) ? shade(t.panel) : t.panel);
+    icon(which, x + 18, 22, on ? t.ink : t.line);
+    return hit(x, 6, 36, 32);
+}
+static bool rate(int x, int y, int w, int h, char key, const char *name, const char *wait, uint32_t c)
+{
+    c = pressed(x, y, w, h) ? shade(c) : c;
+    rounded(x, y, w, h, c);
+    badge(key, x + w / 2, y + h / 2 - 22, 0xFFFFFF, c);
+    words(name, x + w / 2, y + h / 2 + 1, 17, 0xFFFFFF, true, TEXT_CENTER, w - 8);
+    words(wait, x + w / 2, y + h / 2 + 23, 13, 0xFFFFFF, false, TEXT_CENTER, w - 8);
+    return hit(x, y, w, h);
+}
+static void done_screen(const char *name, bool learning, const Stats *s) // both screens
+{
+    box(0, 0, TOP_W, SCREEN_H, t.ground);
+    int x = from_start(38, 92, TOP_W), d = turned() ? -1 : 1;
+    rounded(x + 11 + 8 * d, 68, 70, 82, t.back1);
+    rounded(x + 11, 75, 70, 82, t.back2);
+    rounded(x + 11 - 8 * d, 82, 70, 82, t.panel);
+    icon(ICON_TICK_BIG, x + 46 - 8 * d, 123, t.good_ink);
+    start_words(_("Done for now"), 152, 84, 28, t.on_ground, true, 232, TOP_W);
+    start_words(name, 152, 113, 15, t.soft, true, 232, TOP_W);
+    wrapped(learning ? _("Some cards come back later today.") : _("Come back tomorrow for the next cards."), from_start(152, 232, TOP_W), 128, 232, 15, t.on_ground, turned() ? ALIGN_RIGHT : ALIGN_LEFT);
+    lower();
+    start_words(_("Today"), 12, 20, 16, t.ink, true, 0, LOW_W);
+    const char *const NAMES[] = {"answers", "minutes", "days in a row"};
+    int numbers[] = {s->today, s->minutes, s->streak};
+    for (int i = 0; i < 3; i++) {
+        char b[16];
+        int left = from_start(10 + i * 101, 98, LOW_W);
+        rounded(left, 38, 98, 78, t.panel);
+        snprintf(b, sizeof b, "%d", numbers[i]);
+        words(b, left + 49, 68, 28, t.ink, true, TEXT_CENTER, 90);
+        words(numbers[i] == 1 ? i == 0 ? _("answer") : i == 1 ? _("minute") : _("day in a row") : _(NAMES[i]), left + 49, 97, 13, t.faint, false, TEXT_CENTER, 92);
     }
 }
 
@@ -200,18 +261,22 @@ static void study_screen(int64_t deck, const char *name)
     Study s = {0};
     Face f = {0};
     Card c;
-    int fresh = 0, learning = 0, due = 0;
+    int fresh = 0, learning = 0, due = 0, answered = 0;
+    Stats today;
+    bool counted = false;
     study_begin(&s, deck, now());
     bool any = study_next(&s, now(), &c) && face_open(&f, &c);
     study_counts(&s, now(), &fresh, &learning, &due);
     awake = 3;
     while (tick()) {
+        if (any) counted = false;
+        else if (!counted) { stats_load(&today, now()); counted = true; awake = 3; }
         enum { NOTHING, SHOW, ANSWER, UNDO, MENU, PLAY, LEAVE } act = NOTHING;
         int rating = 0;
         if (down & KEY_START) act = LEAVE;
         if (down & KEY_L) act = UNDO;
         if (any) {
-            int most = f.layout.height - (SCREEN_H - 20), before = f.scroll;
+            int most = f.layout.height - CARD_ROOM, before = f.scroll;
             circlePosition p;
             hidCircleRead(&p);
             if (abs(p.dy) > 25) { f.scroll -= p.dy / 20; awake = 3; }
@@ -229,27 +294,32 @@ static void study_screen(int64_t deck, const char *name)
             }
         } else if (down & (KEY_A | KEY_B)) act = LEAVE;
         if (begin()) {
-            if (any) draw_face(&f);
-            else {
-                label(_("Done for now"), TOP_W / 2, 70, 28, t.ink, true, TEXT_CENTER, 0);
-                label(name, TOP_W / 2, 116, 16, t.faint, false, TEXT_CENTER, TOP_W - 40);
-                label(learning ? _("Some cards come back later today.") : _("Come back tomorrow for the next cards."), TOP_W / 2, 146, 16, t.faint, false, TEXT_CENTER, TOP_W - 20);
-            }
-            lower();
-            if (quiet_button(6, 6, 50, 28, _("Decks"))) act = LEAVE;
-            if (button(59, 6, 48, 28, _("Undo"), NULL, t.line, s.undo ? t.ink : t.faint)) act = UNDO;
             if (any) {
-                if (quiet_button(110, 6, 46, 28, _("More"))) act = MENU;
-                if (f.sound_count && quiet_button(159, 6, 42, 28, _("Play"))) act = PLAY;
-                counts(LOW_W - 12, 9, 16, fresh, learning, due);
-                if (!f.shown) { if (button(6, 40, LOW_W - 12, SCREEN_H - 46, _("Show answer"), _("any of A B X Y"), t.panel, t.ink)) act = SHOW; }
-                else {
-                    static const char *const NAMES[] = {"Again  B", "Hard  Y", "Good  A", "Easy  X"};
+                study_card(answered, answered + fresh + learning + due);
+                draw_face(&f);
+                lower();
+                if (tool(0, turned() ? ICON_RIGHT : ICON_LEFT, true)) act = LEAVE;
+                if (tool(1, ICON_UNDO, s.undo)) act = UNDO;
+                if (tool(2, ICON_MORE, true)) act = MENU;
+                if (f.sound_count && tool(3, ICON_SOUND, true)) act = PLAY;
+                counts(fresh, learning, due);
+                if (!f.shown) {
+                    rounded(6, 44, LOW_W - 12, 190, pressed(6, 44, LOW_W - 12, 190) ? shade(t.pick) : t.pick);
+                    words(_("Show answer"), LOW_W / 2, 130, 24, 0xFFFFFF, true, TEXT_CENTER, LOW_W - 30);
+                    words(_("Touch here, or press A, B, X or Y"), LOW_W / 2, 158, 13, 0xFFFFFF, false, TEXT_CENTER, LOW_W - 30);
+                    if (hit(6, 44, LOW_W - 12, 190)) act = SHOW;
+                } else { // they lie as the buttons of the console do
+                    static const char *const NAMES[] = {"Again", "Hard", "Good", "Easy"};
+                    static const struct { int x, y, w, h; char key; } PAD[] = {{104, 142, 112, 92, 'B'}, {6, 44, 92, 190, 'Y'}, {222, 44, 92, 190, 'A'}, {104, 44, 112, 92, 'X'}};
                     const uint32_t colors[] = {t.again, t.hard, t.good, t.easy};
                     for (int i = 0; i < 4; i++)
-                        if (button(6 + i % 2 * 156, 40 + i / 2 * 99, 152, 95, _(NAMES[i]), f.wait[i], colors[i], 0xFFFFFF)) { act = ANSWER; rating = i + 1; }
+                        if (rate(PAD[i].x, PAD[i].y, PAD[i].w, PAD[i].h, PAD[i].key, _(NAMES[i]), f.wait[i], colors[i])) { act = ANSWER; rating = i + 1; }
                 }
-            } else if (button(60, 100, 200, 56, _("Back to decks (A)"), NULL, t.accent, 0xFFFFFF)) act = LEAVE;
+            } else {
+                done_screen(name, learning, &today);
+                if (s.undo && big_button(10, 124, LOW_W - 20, 42, 'L', _("Undo"), false)) act = UNDO;
+                if (big_button(10, 174, LOW_W - 20, 56, 'A', _("Back to decks"), true)) act = LEAVE;
+            }
             end();
         }
         bool next = false;
@@ -262,10 +332,12 @@ static void study_screen(int64_t deck, const char *name)
             Schedule o = {settings.retention / 100.0, {60, 600}, 600, 36500, true};
             schedule(&o, &f.card, now(), f.next);
             if (!study_answer(&s, &f.card, &f.next[rating - 1], rating, now(), took < 0 ? 0 : took > 60 ? 60 : (int)took)) message(_("Not saved"), store_error());
+            else answered++;
             next = true;
         }
         if (act == UNDO && s.undo) {
             int64_t id = study_undo(&s);
+            if (id && answered) answered--;
             if (id && card_load(id, &c)) any = face_open(&f, &c);
             study_counts(&s, now(), &fresh, &learning, &due);
         }
@@ -305,7 +377,7 @@ static void study_screen(int64_t deck, const char *name)
 }
 
 // ---- importing and exporting ----
-static struct { const char *path; int64_t deck; bool export; ImportResult result; ExportResult written; volatile bool done; bool ok; char stage[40]; volatile int at, total; } job;
+static struct { const char *path, *name; int64_t deck; bool export; ImportResult result; ExportResult written; volatile bool done; bool ok; char stage[40]; volatile int at, total; } job;
 static void job_progress(const char *stage, int at, int total) { snprintf(job.stage, sizeof job.stage, "%s", stage); job.at = at; job.total = total; }
 static void job_work(void *unused)
 {
@@ -316,6 +388,11 @@ static void job_work(void *unused)
 }
 static void job_run(void)
 {
+    static const char *const NAMES[] = {"Unpacking", "Notes", "Cards", "Pictures and sounds", "Saving", "Notes", "Cards", "Answers", "Saving", "Packing"};
+    const char *dot = strrchr(job.name, '.');
+    bool package = job.export || (dot && (!strcasecmp(dot, ".apkg") || !strcasecmp(dot, ".colpkg")));
+    const char *const *steps = job.export ? NAMES + 5 : package ? NAMES : NAMES + 2; // a text file has cards only
+    int count = package ? 5 : 1;
     strcpy(job.stage, "Opening");
     aptSetHomeAllowed(false);
     aptSetSleepAllowed(false);
@@ -326,13 +403,30 @@ static void job_run(void)
         gspWaitForVBlank(); // leaves the processor to the work
         gspWaitForVBlank();
         if (!begin()) continue;
-        int at = job.at, total = job.total;
-        label(job.export ? _("Exporting") : _("Importing"), TOP_W / 2, 70, 24, t.ink, true, TEXT_CENTER, 0);
-        label(_(job.stage), TOP_W / 2, 112, 16, t.faint, false, TEXT_CENTER, 0);
-        panel(60, 146, 280, 12, t.line);
-        if (total > 0 && at > 0) panel(60, 146, 4 + (int)(276LL * (at < total ? at : total) / total), 12, t.accent);
+        int at = job.at, total = job.total, step = -1;
+        char b[60], stage[40];
+        snprintf(stage, sizeof stage, "%s", job.stage);
+        if (at > total) at = total;
+        for (int i = 0; i < count; i++) if (!strcmp(stage, steps[i])) step = i;
+        ground(job.export ? _("Exporting") : _("Importing"));
+        stack(20, 56, TOP_W - 40, 132);
+        start_words(job.name, 38, 84, 20, t.ink, true, 324, TOP_W);
+        snprintf(b, sizeof b, "%d%%", total > 0 ? (int)(100LL * at / total) : 0);
+        start_words(b, 38, 128, 34, t.accent, true, 0, TOP_W);
+        panel(38, 158, 324, 12, t.line);
+        if (total > 0 && at > 0) { int w = 6 + (int)(318LL * at / total); panel(from_start(38, w, TOP_W), 158, w, 12, t.accent); }
+        start_words(_("Please keep the console on."), 20, 214, 13, t.on_ground, true, 360, TOP_W);
         lower();
-        label(_("Please keep the console on."), LOW_W / 2, 108, 15, t.faint, false, TEXT_CENTER, 0);
+        for (int i = 0; i < count; i++) {
+            int y = 40 + i * 36, x = from_start(28, 0, LOW_W);
+            icon(ICON_DISC_18, x, y, i < step ? t.good : i == step ? t.accent : t.line);
+            if (i < step) icon(ICON_TICK_SMALL, x, y, 0xFFFFFF); else icon(ICON_DISC_14, x, y, t.panel);
+            start_words(_(steps[i]), 48, y, 16, i <= step ? t.ink : t.faint, i == step, 170, LOW_W);
+            if (i == step && total > 0 && total < 1000000 && strcmp(stage, "Saving") && strcmp(stage, "Unpacking") && package && !job.export) {
+                snprintf(b, sizeof b, "%d / %d", at, total);
+                end_words(b, 16, y, 13, t.faint, false, 0, LOW_W);
+            }
+        }
         end();
     }
     if (worker) { threadJoin(worker, U64_MAX); threadFree(worker); }
@@ -343,6 +437,7 @@ static void import_run(const char *path)
 {
     memset(&job, 0, sizeof job);
     job.path = path;
+    job.name = strrchr(path, '/') ? strrchr(path, '/') + 1 : path;
     job_run();
     char b[600], more[120] = "";
     ImportResult *r = &job.result;
@@ -371,11 +466,11 @@ static void export_run(int64_t deck, const char *name) // deck 0: everything
     mkdir(FOLDER "/to-anki", 0777);
     snprintf(path, sizeof path, FOLDER "/to-anki/%s.apkg", clean);
     memset(&job, 0, sizeof job);
-    job.path = path; job.deck = deck; job.export = true;
+    job.path = path; job.name = name; job.deck = deck; job.export = true;
     job_run();
     if (job.ok) {
         int at = snprintf(b, sizeof b, _("%d cards and %d answers are in this file on the SD card:"), job.written.cards, job.written.answers);
-        snprintf(b + at, sizeof b - at, "\n3ds/kioku/to-anki/\n%s.apkg\n%s", clean, _("On the computer, open it with the Kioku add-on for Anki."));
+        snprintf(b + at, sizeof b - at, "\n3ds/kioku/to-anki/%s.apkg\n%s", clean, _("On the computer, open it with the Kioku add-on for Anki."));
     }
     message(job.ok ? _("Ready for Anki") : _("Could not export"), job.ok ? b : _(job.written.message));
 }
@@ -439,21 +534,22 @@ static bool wifi_screen(char *path, size_t size)
             // While a file comes in, no time is lost waiting for the screen.
             if (w.receiving && !awake && !back) { svcSleepThread(1000000); continue; }
             if (begin()) {
-                label(_("Decks over Wi-Fi"), TOP_W / 2, 20, 22, t.ink, true, TEXT_CENTER, TOP_W - 20);
-                label(_("On a computer or phone on the same Wi-Fi,"), TOP_W / 2, 66, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
-                label(_("open this address in the browser:"), TOP_W / 2, 88, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
-                label(address, TOP_W / 2, 118, 20, t.accent, true, TEXT_CENTER, TOP_W - 8);
+                ground(_("Decks over Wi-Fi"));
+                stack(20, 56, TOP_W - 40, 148);
+                words(_("On a computer or phone on the same Wi-Fi,"), TOP_W / 2, 78, 14, t.faint, false, TEXT_CENTER, 336);
+                words(_("open this address in the browser:"), TOP_W / 2, 98, 14, t.faint, false, TEXT_CENTER, 336);
+                words(address, TOP_W / 2, 126, 20, t.accent, true, TEXT_CENTER, 340);
                 if (w.receiving) {
-                    label(w.name, TOP_W / 2, 164, 15, t.ink, false, TEXT_CENTER, TOP_W - 40);
-                    panel(60, 196, 280, 12, t.line);
-                    if (w.at) panel(60, 196, 4 + (int)(276 * w.at / w.total), 12, t.accent);
+                    words(w.name, TOP_W / 2, 158, 14, t.ink, false, TEXT_CENTER, 320);
+                    panel(60, 176, 280, 12, t.line);
+                    if (w.at) panel(60, 176, 4 + (int)(276 * w.at / w.total), 12, t.accent);
                 } else if (w.files) {
-                    label(_("Received:"), TOP_W / 2, 160, 15, t.good, true, TEXT_CENTER, 0);
-                    label(w.name, TOP_W / 2, 184, 15, t.ink, false, TEXT_CENTER, TOP_W - 40);
+                    words(_("Received:"), TOP_W / 2, 158, 14, t.good_ink, true, TEXT_CENTER, 0);
+                    words(w.name, TOP_W / 2, 180, 14, t.ink, false, TEXT_CENTER, 320);
                 }
                 lower();
-                if (ready && button(40, 60, 240, 60, _("Import it now (A)"), NULL, t.accent, 0xFFFFFF)) wanted = true;
-                if (button(40, ready ? 134 : 90, 240, 60, _("Back (B)"), NULL, t.line, t.ink)) back = true;
+                if (ready && big_button(20, 40, LOW_W - 40, 76, 'A', _("Import it now"), true)) wanted = true;
+                if (big_button(20, ready ? 130 : 86, LOW_W - 40, 64, 'B', _("Back"), false)) back = true;
                 end();
             }
             if (back) break;
@@ -471,29 +567,83 @@ static bool wifi_screen(char *path, size_t size)
     awake = 3;
     return wanted;
 }
+static void size_text(char *b, size_t size, int kb)
+{
+    if (kb < 1024) snprintf(b, size, _("%d KB"), kb ? kb : 1); else snprintf(b, size, _("%.1f MB"), kb / 1024.0);
+}
 static void import_screen(void)
 {
     Found *files;
-    int n = find_files(&files);
-    const char **names = malloc((n + 2) * sizeof *names);
-    if (names) {
-        names[0] = _("+ Receive over Wi-Fi");
-        for (int i = 0; i < n; i++) names[i + 1] = files[i].name;
-        if (!n) names[1] = _("+ From the SD card");
-        int at = choose(_("Import a deck"), names, n ? n + 1 : 2, n ? 1 : 0);
-        if (at == 0) {
-            char path[400];
-            if (wifi_screen(path, sizeof path)) import_run(path);
-        } else if (at > 0 && n) import_run(files[at - 1].path);
-        else if (at > 0) {
-            char b[400];
-            snprintf(b, sizeof b, "%s\n3ds/kioku/decks", _("Copy .apkg files from Anki (or .txt files with a tab between question and answer) to this folder on the SD card:"));
-            message(_("No decks found"), b);
+    int n = find_files(&files), at = n ? 1 : 0, scroll = 0, picked = -2; // 0 is Wi-Fi, the files follow
+    const int H = 38, Y = 126, ROOM = SCREEN_H - Y;
+    awake = 3;
+    while (picked == -2 && tick()) {
+        if (down & (KEY_DOWN | KEY_UP)) {
+            at = (at + (down & KEY_DOWN ? 1 : n)) % (n + 1);
+            if (at) scroll = list_show(scroll, at - 1, H, ROOM);
+        }
+        scroll = list_drag(scroll, n, H, Y, ROOM);
+        if (down & KEY_A) picked = at;
+        if (down & (KEY_B | KEY_START)) picked = -1;
+        if (begin()) {
+            char b[40];
+            const char *const HINTS[] = {at ? _("Import this file") : _("Choose"), _("Back")};
+            int align = turned() ? ALIGN_RIGHT : ALIGN_LEFT;
+            ground(_("Import a deck"));
+            stack(20, 56, TOP_W - 40, 132);
+            if (at) {
+                const Found *f = &files[at - 1];
+                char folder[60];
+                snprintf(folder, sizeof folder, "SD:%.*s", (int)(f->name - f->path - 5), f->path + 5);
+                size_text(b, sizeof b, f->size);
+                start_words(f->name, 38, 83, 21, t.ink, true, 324, TOP_W);
+                start_words(_("Size"), 38, 112, 14, t.faint, false, 66, TOP_W);
+                start_words(b, 108, 112, 14, t.ink, true, 250, TOP_W);
+                start_words(_("Folder"), 38, 134, 14, t.faint, false, 66, TOP_W);
+                start_words(folder, 108, 134, 14, t.ink, true, 250, TOP_W);
+                start_words(_("Decks you already have keep their progress."), 38, 165, 13, t.faint, false, 324, TOP_W);
+            } else {
+                start_words(_("Receive over Wi-Fi"), 38, 83, 21, t.ink, true, 324, TOP_W);
+                wrapped(_("The console shows an address. Open it on a phone or computer and choose your decks there."), 38, 104, 324, 14, t.faint, align);
+            }
+            hints(HINTS, "AB", TOP_W - 20);
+            lower();
+            for (int i = 0; i < n; i++) {
+                int y = Y + i * H - scroll;
+                if (y + H <= Y || y >= SCREEN_H) continue;
+                bool on = i + 1 == at;
+                if (on) box(0, y, LOW_W, H, t.pick); else box(0, y + H - 1, LOW_W, 1, t.line);
+                start_words(files[i].name, 14, y + H / 2, 15, on ? 0xFFFFFF : t.ink, on, 206, LOW_W);
+                if (on) {
+                    int w = label_width(_("Import"), 13, true) + 20, x = from_start(LOW_W - 10 - w, w, LOW_W);
+                    rounded(x, y + 6, w, 26, 0xFFFFFF);
+                    words(_("Import"), x + w / 2, y + 19, 13, 0x1F4FA8, true, TEXT_CENTER, 0);
+                } else { size_text(b, sizeof b, files[i].size); end_words(b, 12, y + H / 2, 13, t.faint, false, 0, LOW_W); }
+                if (list_hit(y, H, Y, ROOM)) { if (on) picked = at; else at = i + 1; awake = 3; }
+            }
+            if (!n) wrapped(_("No decks here yet. Copy .apkg files from Anki to the folder 3ds/kioku/decks."), 14, Y + 6, LOW_W - 28, 14, t.ink, align);
+            list_bar(scroll, n, H, Y, ROOM);
+            box(0, 0, LOW_W, Y, t.paper);
+            uint32_t c = at ? t.panel : t.pick, ink = at ? t.ink : 0xFFFFFF;
+            rounded(6, 46, LOW_W - 12, 52, pressed(6, 46, LOW_W - 12, 52) ? shade(c) : c);
+            icon(ICON_WIFI, from_start(32, 0, LOW_W), 72, at ? t.accent : 0xFFFFFF);
+            start_words(_("Receive over Wi-Fi"), 56, 62, 15, ink, true, 220, LOW_W);
+            start_words(_("From a phone or computer"), 56, 82, 13, at ? t.faint : 0xFFFFFF, false, 220, LOW_W);
+            icon(turned() ? ICON_LEFT : ICON_RIGHT, from_start(LOW_W - 24, 0, LOW_W), 72, at ? t.faint : 0xFFFFFF);
+            start_words(_("On the SD card"), 14, 112, 13, t.faint, true, 0, LOW_W);
+            if (hit(6, 46, LOW_W - 12, 52)) picked = 0;
+            if (header(_("Choose a file"))) picked = -1;
+            end();
         }
     }
-    free(names);
+    tapped = false;
+    if (picked == 0) {
+        char path[400];
+        if (wifi_screen(path, sizeof path)) import_run(path);
+    } else if (picked > 0) import_run(files[picked - 1].path);
     for (int i = 0; i < n; i++) free(files[i].path);
     free(files);
+    awake = 3;
 }
 
 // ---- adding cards ----
@@ -551,44 +701,52 @@ static void stats_screen(void)
         bool back = down & (KEY_B | KEY_START | KEY_A);
         if (begin()) {
             char b[80];
-            label(_("Last 12 weeks"), 16, 10, 16, t.ink, true, TEXT_LEFT, 0);
+            start_words(_("Last 12 weeks"), 20, 22, 17, t.ink, true, 0, TOP_W);
             int most = 1, weekday = (int)((day_of(now()) + 3) % 7); // day 0 was a Thursday
             for (int i = 0; i < 84; i++) if (s.past[i] > most) most = s.past[i];
             for (int i = 0; i < 84; i++) {
                 int column = 11 - (i + 6 - weekday) / 7, row = ((weekday - i) % 7 + 7) % 7;
                 if (column < 0) continue;
-                panel(16 + column * 18, 38 + row * 18, 15, 15, t.line);
-                if (s.past[i]) C2D_DrawRectSolid(16 + column * 18, 38 + row * 18, 0, 15, 15, rgba(t.good, 70 + 185 * s.past[i] / most));
+                int x = from_start(20 + column * 19, 16, TOP_W), y = 42 + row * 19;
+                panel(x, y, 16, 16, t.line);
+                if (s.past[i]) panel_over(x, y, 16, 16, t.good_ink, 90 + 165 * s.past[i] / most);
             }
+            int x = from_start(262, 122, TOP_W);
+            rounded(x, 42, 122, 130, t.pick);
             snprintf(b, sizeof b, "%d", s.streak);
-            label(b, 316, 34, 40, t.ink, true, TEXT_CENTER, 0);
-            label(s.streak == 1 ? _("day in a row") : _("days in a row"), 316, 88, 14, t.faint, false, TEXT_CENTER, 0);
+            words(b, x + 61, 92, 52, 0xFFFFFF, true, TEXT_CENTER, 110);
+            words(s.streak == 1 ? _("day in a row") : _("days in a row"), x + 61, 138, 14, 0xFFFFFF, true, TEXT_CENTER, 112);
             snprintf(b, sizeof b, _("Today: %d answers, %d min"), s.today, s.minutes);
-            label(b, 16, 178, 16, t.ink, false, TEXT_LEFT, 370);
-            if (s.answered) snprintf(b, sizeof b, _("Remembered in the last 30 days: %d%%"), (s.right * 100 + s.answered / 2) / s.answered);
-            else snprintf(b, sizeof b, "%s", _("Remembered: known after your first reviews"));
-            label(b, 16, 204, 16, t.ink, false, TEXT_LEFT, 370);
+            start_words(b, 20, 210, 14, t.ink, true, 220, TOP_W);
+            if (s.answered) { snprintf(b, sizeof b, _("Remembered: %d%%"), (s.right * 100 + s.answered / 2) / s.answered); end_words(b, 16, 210, 14, t.ink, true, 130, TOP_W); }
             lower();
-            snprintf(b, sizeof b, _("Cards: %d"), s.total);
-            label(b, 12, 9, 15, t.ink, true, TEXT_LEFT, 0);
-            if (quiet_button(LOW_W - 78, 5, 70, 26, _("Back (B)"))) back = true;
-            int parts[] = {s.mature, s.young, s.fresh}, x = 12;
-            uint32_t colors[] = {t.good, t.hard, t.accent};
-            static const char *const NAMES[] = {"Known well", "Learning", "New"};
-            for (int i = 0; i < 3 && s.total; i++) { int w = (int)((int64_t)parts[i] * 296 / s.total); if (w) box(x, 40, w, 14, colors[i]); x += w; }
-            for (int i = 0; i < 3; i++) { snprintf(b, sizeof b, "%s %d", _(NAMES[i]), parts[i]); box(12 + i * 104, 64, 8, 8, colors[i]); label(b, 24 + i * 104, 60, 12, t.ink, false, TEXT_LEFT, 90); }
-            label(_("Reviews in the next 14 days"), 12, 88, 14, t.ink, true, TEXT_LEFT, 0);
+            int parts[] = {s.mature, s.young, s.fresh}, at = 12;
+            uint32_t colors[] = {t.good_ink, t.again_ink, t.accent};
+            static const char *const NAMES[] = {"Known", "Learning", "New"};
+            for (int i = 0; i < 3 && s.total; i++) { int w = (int)((int64_t)parts[i] * 296 / s.total); if (w) box(from_start(at, w, LOW_W), 50, w > 3 ? w - 2 : w, 14, colors[i]); at += w; }
+            at = 12;
+            for (int i = 0; i < 3; i++) {
+                snprintf(b, sizeof b, "%s %d", _(NAMES[i]), parts[i]);
+                panel(from_start(at, 10, LOW_W), 73, 10, 10, colors[i]);
+                start_words(b, at + 15, 78, 13, t.ink, false, 88, LOW_W);
+                at += 102;
+            }
+            start_words(_("Reviews in the next 14 days"), 12, 105, 14, t.ink, true, 290, LOW_W);
             most = 1;
             for (int i = 0; i < 14; i++) if (s.next[i] > most) most = s.next[i];
             for (int i = 0; i < 14; i++) {
-                int h = 80 * s.next[i] / most;
+                int h = 66 * s.next[i] / most, left = from_start(12 + i * 21, 19, LOW_W);
                 if (s.next[i] && h < 2) h = 2;
-                box(12 + i * 21, 212, 18, 1, t.line);
-                box(12 + i * 21, 212 - h, 18, h, t.accent);
+                box(left, 206 - h, 19, h, i ? settings.dark ? t.pick : t.back2 : t.accent);
                 snprintf(b, sizeof b, "%d", s.next[i]);
-                if (s.next[i]) label(b, 21 + i * 21, 196 - h, 10, t.faint, false, TEXT_CENTER, 0);
-                if (i % 7 == 0 || i == 13) label(i == 0 ? _("today") : i == 7 ? "+7" : "+13", i ? 21 + i * 21 : 12, 215, 11, t.faint, false, i ? TEXT_CENTER : TEXT_LEFT, 0);
+                if (s.next[i]) words(b, left + 9, 199 - h, 10, t.ink, false, TEXT_CENTER, 21);
             }
+            box(12, 206, 292, 1, t.faint);
+            start_words(_("today"), 12, 220, 12, t.faint, false, 0, LOW_W);
+            end_words(_("in 2 weeks"), 14, 220, 12, t.faint, false, 0, LOW_W);
+            if (header(_("Statistics"))) back = true;
+            snprintf(b, sizeof b, _("Cards: %d"), s.total);
+            end_words(b, 12, 20, 13, t.faint, false, 110, LOW_W);
             end();
         }
         if (back) break;
@@ -604,30 +762,34 @@ static void settings_screen(void)
     static const char *const ABOUT[] = {"More new cards now, more reviews later.", "The most reviews a deck shows in one day.",
         "Higher: you forget less, and review more.", "The size of the text on the cards.", "Dark is easier on the eyes at night.", "Play a card's sounds when it appears.", "The language of the menus. Cards stay as they are."};
     static const char *const TEXT[] = {"Small", "Normal", "Large", "Huge"};
-    int at = 0;
+    const int H = 40, Y = 40, ROOM = 200, ROWS = 7;
+    int at = 0, scroll = 0;
     awake = 3;
     while (tick()) {
         int change = 0;
         bool back = down & (KEY_B | KEY_START);
-        if (down & KEY_DOWN) at = (at + 1) % 7;
-        if (down & KEY_UP) at = (at + 6) % 7;
+        if (down & (KEY_DOWN | KEY_UP)) { at = (at + (down & KEY_DOWN ? 1 : ROWS - 1)) % ROWS; scroll = list_show(scroll, at, H, ROOM); }
+        scroll = list_drag(scroll, ROWS, H, Y, ROOM);
         u32 again = hidKeysDownRepeat();
         if (again & KEY_LEFT) change = -1;
         if (again & (KEY_RIGHT | KEY_A)) change = 1;
         if (begin()) {
-            label(_("Settings"), TOP_W / 2, 60, 24, t.ink, true, TEXT_CENTER, 0);
-            label(_(ABOUT[at]), TOP_W / 2, 104, 15, t.faint, false, TEXT_CENTER, TOP_W - 16);
-            label(audio_ready() ? "" : _("No sound: dump the DSP firmware with Luma3DS or DSP1."), TOP_W / 2, 200, 12, t.faint, false, TEXT_CENTER, TOP_W - 16);
+            int px = SIZES[settings.text_size]; // a card as it will look
+            study_card(0, 0);
+            words("Kioku", TOP_W / 2, 84 - px / 2, px, t.faint, false, TEXT_CENTER, 0);
+            box(40, 94, TOP_W - 80, 1, t.line);
+            words(_("memory"), TOP_W / 2, 108 + px / 2, px, t.ink, true, TEXT_CENTER, 0);
+            words(_(ABOUT[at]), TOP_W / 2, 172, 14, t.faint, false, TEXT_CENTER, CARD_W);
+            if (!audio_ready()) words(_("No sound: dump the DSP firmware with Luma3DS or DSP1."), TOP_W / 2, 204, 12, t.again_ink, false, TEXT_CENTER, CARD_W);
             lower();
-            bool right = settings.language == IN_ARABIC;
-            int x = right ? 16 : 186;
-            if (quiet_button(right ? 8 : LOW_W - 78, 4, 70, 26, _("Back (B)"))) back = true;
-            for (int i = 0; i < 7; i++) {
-                int y = 34 + i * 29;
+            for (int i = 0; i < ROWS; i++) {
+                int y = Y + i * H - scroll;
+                if (y + H <= Y || y >= SCREEN_H) continue;
                 char v[24];
-                panel(8, y, LOW_W - 16, 27, t.panel);
-                if (i == at) box(right ? LOW_W - 12 : 8, y + 2, 4, 23, t.accent);
-                label(_(NAMES[i]), right ? LOW_W - 20 : 20, y + 4, 14, t.ink, i == at, right ? TEXT_RIGHT : TEXT_LEFT, 170);
+                box(0, y, LOW_W, H, t.panel);
+                box(0, y + H - 1, LOW_W, 1, t.line);
+                if (i == at) box(from_start(0, 4, LOW_W), y, 4, H - 1, t.accent);
+                start_words(_(NAMES[i]), 14, y + H / 2, 14, t.ink, i == at, 156, LOW_W);
                 if (i == 0) snprintf(v, sizeof v, "%d", settings.new_per_day);
                 if (i == 1) snprintf(v, sizeof v, "%d", settings.reviews_per_day);
                 if (i == 2) snprintf(v, sizeof v, "%d%%", settings.retention);
@@ -635,10 +797,20 @@ static void settings_screen(void)
                 if (i == 4) snprintf(v, sizeof v, "%s", settings.dark ? _("Dark") : _("Light"));
                 if (i == 5) snprintf(v, sizeof v, "%s", settings.autoplay ? _("Yes") : _("No"));
                 if (i == 6) snprintf(v, sizeof v, "%s", LANGUAGE_NAMES[settings.language]);
-                label(v, x + 59, y + 4, 14, t.ink, true, TEXT_CENTER, 62);
-                if (button(x, y + 2, 28, 23, "-", NULL, t.line, t.ink)) { at = i; change = -1; }
-                if (button(x + 90, y + 2, 28, 23, "+", NULL, t.line, t.ink)) { at = i; change = 1; }
+                int x = from_start(178, 134, LOW_W);
+                for (int k = 0; k < 2; k++) {
+                    int left = x + k * 98;
+                    bool on = pressed(left, y, 36, H) && start_y >= Y;
+                    rounded(left, y + 5, 36, 29, on ? t.line : t.paper);
+                    box(left + 12, y + 19, 12, 2, t.ink);
+                    if (k) box(left + 17, y + 14, 2, 12, t.ink);
+                    if (list_hit(y, H, Y, ROOM) && start_x >= left && start_x < left + 36) { at = i; change = k ? 1 : -1; }
+                }
+                words(v, x + 67, y + H / 2, 14, t.ink, true, TEXT_CENTER, 60);
+                if (list_hit(y, H, Y, ROOM)) { at = i; awake = 3; }
             }
+            list_bar(scroll, ROWS, H, Y, ROOM);
+            if (header(_("Settings"))) back = true;
             end();
         }
         if (change) {
@@ -690,7 +862,7 @@ static void home_screen(void)
     int64_t selected = 0, day = 0;
     bool stale = true;
     Stats s = {0};
-    const int H = 36, ROOM = 192;
+    const int H = 38, ROOM = 190;
     while (tick()) {
         if (stale || day_of(now()) != day) {
             decks_free(d, n);
@@ -717,17 +889,14 @@ static void home_screen(void)
         if (count) {
             if (step) {
                 place = (place + step + count) % count;
-                if (place * H < scroll) scroll = place * H;
-                if ((place + 1) * H > scroll + ROOM) scroll = (place + 1) * H - ROOM;
+                scroll = list_show(scroll, place, H, ROOM);
             }
             at = rows[place];
             if (down & KEY_A) act = OPEN;
             if (down & KEY_X) act = MENU;
             if ((down & KEY_LEFT && d[at].parent && !d[at].folded) || (down & KEY_RIGHT && d[at].folded)) act = FOLD;
         }
-        if (touching && dragged && start_y < ROOM) scroll += last_y - ty;
-        if (scroll > count * H - ROOM) scroll = count * H - ROOM;
-        if (scroll < 0) scroll = 0;
+        scroll = list_drag(scroll, count, H, 0, ROOM);
         if (down & KEY_Y) act = ADD;
         if (down & KEY_R) act = IMPORT;
         if (down & KEY_SELECT) act = SETTINGS;
@@ -738,48 +907,75 @@ static void home_screen(void)
             char b[100];
             time_t clock = now();
             struct tm *w = gmtime(&clock);
-            label("Kioku", 16, 8, 20, t.accent, true, TEXT_LEFT, 0);
+            ground("Kioku");
             strftime(b, sizeof b, settings.language == IN_ENGLISH ? "%a %d %b  %H:%M" : "%d/%m/%Y  %H:%M", w);
-            label(b, TOP_W - 16, 12, 14, t.faint, false, TEXT_RIGHT, 0);
+            end_words(b, 20, 22, 13, t.soft, false, 0, TOP_W);
+            stack(20, 56, TOP_W - 40, 132);
             if (count) {
                 Deck *k = &d[at];
-                label(k->leaf, 16, 52, 26, t.ink, true, TEXT_LEFT, TOP_W - 32);
-                static const char *const NAMES[] = {"New", "Learning", "To review"};
-                int v[] = {k->fresh, k->learning, k->due};
-                uint32_t colors[] = {t.accent, t.again, t.good};
-                for (int i = 0; i < 3; i++) {
+                snprintf(b, sizeof b, k->cards == 1 ? _("%d card") : _("%d cards"), k->cards);
+                end_words(b, 38, 85, 13, t.faint, false, 0, TOP_W);
+                start_words(k->leaf, 38, 84, 23, t.ink, true, 312 - label_width(b, 13, false), TOP_W);
+                static const char *const NAMES[] = {"To review", "Learning", "New"};
+                int v[] = {k->due, k->learning, k->fresh}, all = k->due + k->learning + k->fresh;
+                uint32_t colors[] = {t.good_ink, t.again_ink, t.accent}, bars[] = {t.good, t.again, t.easy};
+                box(38, 168, 324, 6, t.line);
+                for (int i = 0, x = 0; i < 3; i++) {
                     snprintf(b, sizeof b, "%d", v[i]);
-                    label(b, 16 + i * 126, 98, 36, v[i] ? colors[i] : t.faint, true, TEXT_LEFT, 0);
-                    label(_(NAMES[i]), 16 + i * 126, 148, 14, t.faint, false, TEXT_LEFT, 0);
+                    start_words(b, 38 + i * 112, 124, 34, v[i] ? colors[i] : t.faint, true, 104, TOP_W);
+                    start_words(_(NAMES[i]), 38 + i * 112, 153, 13, t.faint, false, 104, TOP_W);
+                    int end = all ? (v[0] + (i > 0 ? v[1] : 0) + (i > 1 ? v[2] : 0)) * 324 / all : 0;
+                    if (end > x) box(from_start(38 + x, end - x, TOP_W), 168, end - x, 6, bars[i]);
+                    x = end;
                 }
-                snprintf(b, sizeof b, k->cards == 1 ? _("%d card in this deck") : _("%d cards in this deck"), k->cards);
-                label(b, 16, 178, 14, t.faint, false, TEXT_LEFT, 0);
-                label(_("A study    X deck menu    Y add    START quit"), 16, 214, 12, t.faint, false, TEXT_LEFT, 0);
             } else {
-                label(_("No decks yet"), TOP_W / 2, 84, 24, t.ink, true, TEXT_CENTER, 0);
-                label(_("Import an Anki deck, or add your own cards."), TOP_W / 2, 124, 15, t.faint, false, TEXT_CENTER, 0);
+                words(_("No decks yet"), TOP_W / 2, 104, 24, t.ink, true, TEXT_CENTER, 330);
+                words(_("Import an Anki deck, or add your own cards."), TOP_W / 2, 138, 14, t.faint, false, TEXT_CENTER, 330);
             }
-            if (s.today) snprintf(b, sizeof b, _("%d done today, %d in a row"), s.today, s.streak);
-            else snprintf(b, sizeof b, _("%d in a row"), s.streak);
-            if (s.streak) label(b, TOP_W - 16, 178, 14, t.faint, false, TEXT_RIGHT, 0);
+            int edge = TOP_W - 20;
+            if (s.streak) {
+                snprintf(b, sizeof b, s.streak == 1 ? _("%d day in a row") : _("%d days in a row"), s.streak);
+                end_words(b, 20, 220, 13, t.on_ground, true, 130, TOP_W);
+                edge -= label_width(b, 13, true) + 12;
+            }
+            const char *const HINTS[] = {_("Study"), _("Deck menu"), _("Add")};
+            if (count) hints(HINTS, "AXY", edge); else hints(HINTS + 2, "Y", edge);
             lower();
             for (int i = 0; i < count; i++) {
                 int y = i * H - scroll;
                 if (y > ROOM || y + H < 0) continue;
                 Deck *k = &d[rows[i]];
-                int x = 10 + (k->depth < 6 ? k->depth : 6) * 14;
-                if (i == place) { box(0, y, LOW_W, H, t.panel); box(0, y, 4, H, t.accent); }
-                box(0, y + H - 1, LOW_W, 1, t.line);
-                bool ended = !k->fresh && !k->learning && !k->due;
-                if (k->parent) label(k->folded ? "\xE2\x96\xB8" : "\xE2\x96\xBE", x, y + 8, 14, t.faint, false, TEXT_LEFT, 0);
-                label(k->leaf, x + 16, y + 7, 15, ended ? t.faint : t.ink, k->depth == 0, TEXT_LEFT, LOW_W - 122 - x - 16);
-                counts(LOW_W - 10, y + 8, 14, k->fresh, k->learning, k->due);
-                if (tapped && start_y < ROOM && inside(0, y, LOW_W, H, start_x, start_y)) { at = rows[i]; selected = k->id; act = k->parent && start_x < x + 14 ? FOLD : OPEN; }
+                int x = 30 + (k->depth < 6 ? k->depth : 6) * 16, waiting = k->fresh + k->learning + k->due, end = 10;
+                bool on = i == place;
+                uint32_t ink = on ? 0xFFFFFF : waiting ? t.ink : t.faint;
+                if (on) box(0, y, LOW_W, H, t.pick); else box(0, y + H - 1, LOW_W, 1, t.line);
+                if (k->parent) icon(!k->folded ? ICON_DOWN : turned() ? ICON_SMALL_LEFT : ICON_SMALL_RIGHT, from_start(x - 12, 0, LOW_W), y + H / 2, on ? 0xFFFFFF : t.faint);
+                if (on && waiting) {
+                    int w = label_width(_("Study"), 13, true) + 20, left = from_start(LOW_W - 10 - w, w, LOW_W);
+                    rounded(left, y + 6, w, 26, 0xFFFFFF);
+                    words(_("Study"), left + w / 2, y + 19, 13, 0x1F4FA8, true, TEXT_CENTER, 0);
+                    end += w + 10;
+                }
+                if (waiting) { snprintf(b, sizeof b, "%d", waiting); end_words(b, end, y + H / 2, 15, ink, true, 0, LOW_W); end += label_width(b, 15, true); }
+                else { icon(ICON_TICK, from_start(LOW_W - 20, 0, LOW_W), y + H / 2, on ? 0xFFFFFF : t.good_ink); end += 20; }
+                start_words(k->leaf, x, y + H / 2, 15, ink, on || k->parent, LOW_W - x - end - 10, LOW_W);
+                if (list_hit(y, H, 0, ROOM)) { // the first touch chooses a deck, the next one opens it
+                    at = rows[i]; selected = k->id; awake = 3;
+                    int side = turned() ? LOW_W - start_x : start_x;
+                    act = k->parent && side < x ? FOLD : on ? OPEN : NOTHING;
+                }
             }
-            box(0, ROOM, LOW_W, SCREEN_H - ROOM, t.paper);
+            list_bar(scroll, count, H, 0, ROOM);
+            box(0, ROOM, LOW_W, SCREEN_H - ROOM, t.panel);
             box(0, ROOM, LOW_W, 1, t.line);
             static const char *const BAR[] = {"Import", "Add", "Stats", "Settings"};
-            for (int i = 0; i < 4; i++) if (button(5 + i * 78, ROOM + 7, 75, 35, _(BAR[i]), NULL, i ? t.line : t.accent, i ? t.ink : 0xFFFFFF)) act = IMPORT + i;
+            for (int i = 0; i < 4; i++) {
+                int x = from_start(i * 80, 80, LOW_W);
+                if (pressed(x, ROOM + 1, 80, 49)) box(x, ROOM + 1, 80, 49, t.line);
+                icon(ICON_IMPORT + i, x + 40, ROOM + 16, t.accent);
+                words(_(BAR[i]), x + 40, ROOM + 36, 12, t.ink, true, TEXT_CENTER, 76);
+                if (hit(x, ROOM + 1, 80, 49)) act = IMPORT + i;
+            }
             end();
         }
         if (act == QUIT) break;
@@ -834,7 +1030,7 @@ int main(void)
     mkdir(FOLDER "/decks", 0777);
     struct stat old;
     bool first = stat(FOLDER "/collection.db", &old) != 0;
-    if (!text_start()) refuse("The fonts could not be read.");
+    if (!icons_start() || !text_start()) refuse("The fonts could not be read.");
     else if (!store_open(FOLDER "/collection.db")) refuse(store_error());
     else {
         set_theme();
@@ -846,6 +1042,7 @@ int main(void)
     }
     aptUnhook(&cookie);
     text_stop();
+    icons_stop();
     C2D_Fini();
     C3D_Fini();
     romfsExit();
