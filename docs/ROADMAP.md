@@ -2,16 +2,16 @@
 
 What is planned for Kioku, in order. There are no dates, and the order can change. Ideas and problems are welcome in the [issues](https://github.com/abderrahimlouay/kioku-3ds/issues).
 
-## 0.2: almost ready
+## 0.2: released on 1 January 2027
 
 - [x] Fix the "disk I/O error" when importing a deck on a real console
 - [x] Receive decks and send progress over Wi-Fi
 - [x] Send progress back to Anki
 - [x] Menus in French and Arabic
 - [x] A new design for every screen
-- [ ] Try the new design on a real 3DS
-- [ ] New screenshots
-- [ ] Release
+- [x] Try the new design on a real 3DS
+- [x] New screenshots
+- [x] Release
 
 ## 0.3: decks work better
 

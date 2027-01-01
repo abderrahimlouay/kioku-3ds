@@ -93,7 +93,7 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--soft);fo
       <ol>
         <li><h3>Install Kioku</h3><p>On the console open <b>FBI</b>, choose <b>Remote Install</b>, then <b>Scan QR Code</b>, and point the camera at the code on this page. Kioku appears in the HOME menu.</p></li>
         <li><h3>Get a deck</h3><p>In Anki on your computer: <b>File → Export</b>, as an <b>Anki Deck Package (.apkg)</b>, with media included. Ready-made decks are on <a href="https://ankiweb.net/shared/decks">AnkiWeb</a>.</p></li>
-        <li><h3>Copy it to the SD card</h3><p>Put the file in the folder <code>3ds/kioku/decks</code>. Kioku makes this folder the first time it starts.</p></li>
+        <li><h3>Bring it to the console</h3><p>In Kioku choose <b>Import</b>, then <b>Receive over Wi-Fi</b>, and open the address it shows on your phone or computer. Or copy the file to the folder <code>3ds/kioku/decks</code> on the SD card.</p></li>
         <li><h3>Import and study</h3><p>In Kioku press <b>Import</b> and choose the deck. Leave the file on the card, as pictures and sounds are read from it.</p></li>
       </ol>
       <details><summary>Without the QR code</summary><p>Copy <a href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.cia">kioku.cia</a> to the SD card and install it with FBI. Or copy <a href="https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.3dsx">kioku.3dsx</a> to the <code>3ds</code> folder and start it from the Homebrew Launcher.</p></details>
@@ -108,14 +108,14 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--soft);fo
 <section>
   <h2>What studying looks like</h2>
   <div class="shots">
-    <figure><div class="console"><img src="img/decks-top.png" width="400" height="240" alt="A deck with three new cards"><img src="img/decks-low.png" width="320" height="240" alt="The list of decks"></div><figcaption><b>Every deck at a glance</b>New cards, cards you are learning and reviews, for each deck and sub-deck.</figcaption></figure>
+    <figure><div class="console"><img src="img/decks-top.png" width="400" height="240" alt="A deck with two new cards"><img src="img/decks-low.png" width="320" height="240" alt="The list of decks"></div><figcaption><b>Every deck at a glance</b>New cards, cards you are learning and reviews, for each deck and sub-deck.</figcaption></figure>
     <figure><div class="console"><img src="img/picture-top.png" width="400" height="240" alt="A card with a picture of the sun"><img src="img/picture-low.png" width="320" height="240" alt="Answer buttons and a Play button"></div><figcaption><b>Pictures and sounds</b>JPEG, PNG and GIF pictures; MP3, Ogg, Opus and WAV sounds.</figcaption></figure>
     <figure><div class="console"><img src="img/keyboard-top.png" width="400" height="240" alt="An Arabic sentence being typed"><img src="img/keyboard-low.png" width="320" height="240" alt="The Arabic touch keyboard"></div><figcaption><b>An Arabic keyboard</b>Write cards on the console, in Arabic with vowel marks or in Latin letters with accents.</figcaption></figure>
   </div>
   <div class="facts">
     <div><h3>Cards return at the right time</h3><p>Kioku uses FSRS, the scheduling method of current Anki versions. You choose how much you want to remember.</p></div>
-    <div><h3>Many languages</h3><p>French, Arabic, Hebrew, Russian, Greek, Japanese, Chinese, Korean, Thai, Hindi and more, whatever your console's region.</p></div>
-    <div><h3>Your progress comes along</h3><p>If you export a deck with its scheduling information, Kioku goes on where Anki stopped.</p></div>
+    <div><h3>Many languages</h3><p>French, Arabic, Hebrew, Russian, Greek, Japanese, Chinese, Korean, Thai, Hindi and more, whatever your console's region. The menus are in English, French and Arabic.</p></div>
+    <div><h3>Your progress comes along</h3><p>If you export a deck with its scheduling information, Kioku goes on where Anki stopped. An <a href="https://github.com/abderrahimlouay/kioku-3ds#send-your-progress-back-to-anki">add-on for Anki</a> takes your answers back.</p></div>
     <div><h3>No computer? Fine</h3><p>Make decks, add and edit cards on the console. Text files work too: question, tab, answer.</p></div>
   </div>
   <p class="arabic" lang="ar" dir="rtl">يدعم كيوكو اللغة العربية كاملة: الحروف متصلة، والكتابة من اليمين إلى اليسار، مع التشكيل ولوحة مفاتيح عربية على شاشة اللمس.</p>
@@ -123,7 +123,7 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--soft);fo
 
 <section id="buttons">
   <h2>Buttons</h2>
-  <p>Everything also works by touch.</p>
+  <p>Everything also works by touch: the first touch chooses a deck or a file, the second one opens it.</p>
   <div class="scroll"><table>
     <tr><th>Button</th><th>In the list of decks</th><th>While studying</th></tr>
     <tr><td><b>A</b></td><td>Study</td><td>Show answer, then Good</td></tr>
@@ -139,7 +139,7 @@ footer{padding:32px 0 56px;border-top:1px solid var(--line);color:var(--soft);fo
 
 <section>
   <h2>What it cannot do yet</h2>
-  <p>Kioku does not sync with AnkiWeb and cannot send progress back to Anki. WebP and SVG pictures, AAC sounds and typeset formulas are not shown. If a deck looks wrong, <a href="https://github.com/abderrahimlouay/kioku-3ds/issues">open an issue</a> and say which one.</p>
+  <p>Kioku does not sync with AnkiWeb; progress goes to Anki on the computer as a file. WebP and SVG pictures, AAC sounds and typeset formulas are not shown. If a deck looks wrong, <a href="https://github.com/abderrahimlouay/kioku-3ds/issues">open an issue</a> and say which one.</p>
 </section>
 </main>
 <footer>Source code on <a href="https://github.com/abderrahimlouay/kioku-3ds">GitHub</a>, under the MIT licence. Kioku is a fan project, not affiliated with Anki or Nintendo. Picture of the console: template by NintenToadArt.</footer>

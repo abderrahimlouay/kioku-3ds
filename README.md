@@ -28,14 +28,12 @@ You need a 3DS, 2DS or New 3DS that can run homebrew ([guide](https://3ds.hacks.
 
 Text files work too (`.txt`, `.csv`): question, tab, answer, one card on each line.
 
-**Over Wi-Fi** (new in 0.2), without taking the SD card out: choose **Import → Receive over Wi-Fi**. The console shows an address; open it in the browser of a computer or phone on the same Wi-Fi and drop your decks there. The same page lets you download the files for Anki. The page only exists while that screen is open, and the number at the end of the address changes each time. The connection is not encrypted, so use it on a network you trust.
+**Over Wi-Fi**, without taking the SD card out: choose **Import → Receive over Wi-Fi**. The console shows an address; open it in the browser of a computer or phone on the same Wi-Fi and drop your decks there. The same page lets you download the files for Anki. The page only exists while that screen is open, and the number at the end of the address changes each time. The connection is not encrypted, so use it on a network you trust.
 
 ## Send your progress back to Anki
 
-*New in 0.2, which is not released yet: build it from the source for now.*
-
 1. On the console: **deck menu (X) → Send progress to Anki**. The file goes to `3ds/kioku/to-anki`.
-2. In Anki, once: install the add-on with **Tools → Add-ons → Install from file → `kioku.ankiaddon`**, then restart Anki.
+2. In Anki, once: download [`kioku.ankiaddon`](https://github.com/abderrahimlouay/kioku-3ds/releases/latest/download/kioku.ankiaddon) and install it with **Tools → Add-ons → Install from file**, then restart Anki.
 3. In Anki: **Tools → Import from Kioku (3DS)…** and choose the file. A backup is made first.
 
 The add-on is needed because Anki's own import ignores the progress of cards it already has. It adds your answers to the history, takes the new intervals, and brings over cards you wrote or changed on the console. A card you studied in Anki after the 3DS keeps Anki's progress. Opening the same file twice does nothing.
@@ -53,13 +51,13 @@ Without the add-on, the file still works as a backup, and for new cards, in any 
 - Again / Hard / Good / Easy by touch or buttons, undo, daily limits, sub-decks
 - Add and edit cards on the console with a touch keyboard: Arabic, Latin with accents, symbols
 - Statistics, dark theme, four text sizes
-- Menus in English, French and Arabic (new in 0.2)
-- A new design for every screen; the answer buttons lie as A, B, X and Y do on the console (new in 0.2)
-- Decks in and progress out over Wi-Fi, through any browser (new in 0.2)
+- Menus in English, French and Arabic
+- A new design for every screen; the answer buttons lie as A, B, X and Y do on the console
+- Decks in and progress out over Wi-Fi, through any browser
 
 Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas. The [roadmap](docs/ROADMAP.md) says what comes next.
 
-Tested on a real Old 3DS: Arabic text, importing, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
+Tested on a real Old 3DS: Arabic text, importing, also over Wi-Fi, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
 
 ## Buttons
 
