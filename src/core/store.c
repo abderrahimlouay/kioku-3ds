@@ -31,7 +31,14 @@ static const char SCHEMA[] =
     "(2,0,'Card 1','{{Front}}','{{FrontSide}}<hr id=answer>{{Back}}'),(2,1,'Card 2','{{Back}}','{{FrontSide}}<hr id=answer>{{Front}}');";
 
 const char *store_error(void) { return error; }
-static bool failed(void) { snprintf(error, sizeof error, "%s", db ? sqlite3_errmsg(db) : "out of memory"); return false; }
+bool failed(void)
+{
+    // Every trouble with the card has the same text: the number tells them apart.
+    int code = db ? sqlite3_extended_errcode(db) : 0;
+    if ((code & 255) == SQLITE_IOERR) snprintf(error, sizeof error, "%s (%d)", sqlite3_errmsg(db), code);
+    else snprintf(error, sizeof error, "%s", db ? sqlite3_errmsg(db) : "out of memory");
+    return false;
+}
 bool run(const char *sql) { return sqlite3_exec(db, sql, NULL, NULL, NULL) == SQLITE_OK || failed(); }
 
 static sqlite3_stmt *prepare(const char *sql, const char *types, va_list v)

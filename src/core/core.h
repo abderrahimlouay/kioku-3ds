@@ -53,6 +53,7 @@ extern sqlite3 *db;
 extern Settings settings;
 bool store_open(const char *path); // false: see store_error
 const char *store_error(void);
+bool failed(void); // keeps the last trouble of the database for store_error; always false
 void store_close(void);
 void settings_save(void);
 bool run(const char *sql);

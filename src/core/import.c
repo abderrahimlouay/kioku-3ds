@@ -324,7 +324,7 @@ static bool import_package(const char *path, const char *temporary, int64_t now)
         ok = take_notes(source, &types, &notes) && take_cards(source, &decks, &notes, now);
         if (ok) take_media(&zip, path);
         if (show) show("Saving", 1, 1);
-        if (!ok) { fail(sqlite3_errmsg(db)); run("ROLLBACK"); }
+        if (!ok) { failed(); fail(store_error()); run("ROLLBACK"); }
         else if (!run("COMMIT")) { ok = fail(store_error()); sqlite3_exec(db, "ROLLBACK", NULL, NULL, NULL); }
     }
     if (source) sqlite3_close(source);
