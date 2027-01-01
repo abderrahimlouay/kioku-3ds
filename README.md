@@ -57,7 +57,7 @@ Without the add-on, the file still works as a backup, and for new cards, in any 
 - A new design for every screen; the answer buttons lie as A, B, X and Y do on the console (new in 0.2)
 - Decks in and progress out over Wi-Fi, through any browser (new in 0.2)
 
-Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas.
+Not there yet: AnkiWeb sync, WebP and SVG pictures, AAC sounds, typeset formulas. The [roadmap](docs/ROADMAP.md) says what comes next.
 
 Tested on a real Old 3DS: Arabic text, importing, studying and the keyboard. Sounds, pictures and very large decks have only been tried in the Azahar emulator so far.
 
